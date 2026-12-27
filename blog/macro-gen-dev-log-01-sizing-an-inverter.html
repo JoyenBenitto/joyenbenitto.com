@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly · Joyen Benitto</title>
+  <meta name="description" content="Part 1 of an ongoing series on macro_gen, an automated cell-characterization tool. Why automate this space, how today’s sizing loop actually works in Rust, real ngspice results from varying Vinv, and where evolutionary search, game theory, and GNNs come in next.">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly">
+  <meta property="og:description" content="Part 1 of an ongoing series on macro_gen, an automated cell-characterization tool. Why automate this space, how today’s sizing loop actually works in Rust, real ngspice results from varying Vinv, and where evolutionary search, game theory, and GNNs come in next.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://joyenbenitto.com/blog/macro-gen-dev-log-01-sizing-an-inverter.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/blog/macro-gen-dev-log-01-sizing-an-inverter.html">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../feed.atom">
+  <link rel="preload" href="../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+  <meta name="giggle-root" content="../">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/search.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../blog/index.html" class="active" aria-current="page">Blogs</a></li>
+      <li><a href="../archive/index.html">Archives</a></li>
+      <li><a href="../research.html">Research</a></li>
+      <li><a href="../gallery.html">Gallery</a></li>
+      <li><a href="../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="reading-progress" aria-hidden="true"></div>
+
+<main class="page-main" id="main">
+  <article class="post-layout has-toc">
+    <header class="post-header">
+      <p class="post-kicker">
+        <a href="../blog/index.html">Blogs</a>
+        <span class="kicker-sep" aria-hidden="true">·</span><time datetime="2026-09-20">20 Sep 2026</time>
+        <span class="kicker-sep" aria-hidden="true">·</span><span>7 min read</span>
+        
+        
+      </p>
+      <h1 class="post-title">macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly</h1>
+      <p class="post-desc">Part 1 of an ongoing series on macro_gen, an automated cell-characterization tool. Why automate this space, how today’s sizing loop actually works in Rust, real ngspice results from varying Vinv, and where evolutionary search, game theory, and GNNs come in next.</p>
+      
+    </header>
+
+    <nav class="toc" aria-label="Contents">
+      <details class="toc-details">
+        <summary class="toc-summary">Contents</summary>
+<ul>
+<li><a href="#why-automate-this-at-all" id="toc-why-automate-this-at-all">Why automate this at all</a></li>
+<li><a href="#how-todays-sizing-loop-actually-works" id="toc-how-todays-sizing-loop-actually-works">How today’s sizing loop actually works</a></li>
+<li><a href="#the-analytical-model-and-how-far-it-actually-is-from-simulation" id="toc-the-analytical-model-and-how-far-it-actually-is-from-simulation">The analytical model, and how far it actually is from simulation</a></li>
+<li><a href="#what-this-buys-us-for-architecture-level-optimization" id="toc-what-this-buys-us-for-architecture-level-optimization">What this buys us for architecture-level optimization</a></li>
+<li><a href="#where-this-has-to-go-smarter-search-not-just-more-brute-force" id="toc-where-this-has-to-go-smarter-search-not-just-more-brute-force">Where this has to go: smarter search, not just more brute force</a></li>
+</ul>
+      </details>
+    </nav>
+
+    <div class="prose post-body">
+<p>This is the first entry in a developer log for <a href="https://github.com/JoyenBenitto/macro_gen">macro_gen</a>, a Rust tool that drives <a href="http://ngspice.sourceforge.net/">ngspice</a> in-process to characterize and size standard cells against a PDK. I’m writing this series as the tool grows instead of after the fact, which means part 1 is deliberately small: one cell (an inverter), one objective (switching threshold), one PDK (SKY130). Everything below is real, I ran it this afternoon against the actual SKY130 models, not a mocked-up example. The honesty is the point. If I oversell where this is today, I won’t notice where it needs to go.</p>
+<h2 id="why-automate-this-at-all">Why automate this at all</h2>
+<p>Sizing a single inverter by hand, picking a Wp/Wn ratio, running a DC sweep in ngspice, checking the switching threshold, adjusting, re-running, is a ten-minute task for someone who knows what they’re doing. The problem is that “a cell” is never the unit of work in real design. You need this inverter at multiple switching thresholds because downstream logic has different noise-margin requirements. You need it across process corners. You need it at multiple channel lengths for area/leakage trade-offs. You need NAND, NOR, and eventually sequential cells at all of the above. The moment you multiply cell types by thresholds by corners by lengths by PDKs, “ten minutes by hand” becomes weeks of repetitive simulation, and weeks of repetitive simulation is exactly the kind of thing a human should not be doing manually, both because it’s slow and because it’s the kind of task where fatigue introduces the transcription errors that hand-characterized libraries are notorious for.</p>
+<p>But the deeper motivation isn’t just “automate the tedious part.” It’s that once sizing is a function you can call, <code>characterize(cell, target, corner, geometry) -&gt; (sizing, ppa_estimate)</code>, the <em>output</em> of characterization stops being a one-off spice deck and becomes a dataset. A dataset you can query: how does drive strength trade off against area as I move the switching threshold? How sensitive is a cell’s delay to a 10% change in channel length at this corner? Those are exactly the questions an architecture-level design-space exploration needs answered, not once, but thousands of times, while it searches for where to spend area and power budget across a chip. macro_gen’s real job, eventually, isn’t “generate a deck.” It’s “turn characterization into a queryable surface that architectural optimization can search over.” Today it does the first half of that sentence.</p>
+<h2 id="how-todays-sizing-loop-actually-works">How today’s sizing loop actually works</h2>
+<p>The pipeline is a straight line: load config, validate it, extract device parameters from ngspice, compute an analytical seed, sweep around that seed in simulation, keep the closest match. Here’s the config schema that describes one run:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="at">#[</span>derive<span class="at">(</span><span class="bu">Debug</span><span class="op">,</span> Deserialize<span class="op">,</span> <span class="bu">Clone</span><span class="at">)]</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="at">#[</span>serde<span class="at">(</span>deny_unknown_fields<span class="at">)]</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">pub</span> <span class="kw">struct</span> ReferenceInverter <span class="op">{</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> name<span class="op">:</span> <span class="dt">String</span><span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> nmos_w<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> nmos_l<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span>serde<span class="at">(</span><span class="kw">default</span><span class="at">)]</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> pmos_l<span class="op">:</span> <span class="dt">Option</span><span class="op">&lt;</span><span class="dt">f64</span><span class="op">&gt;,</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> inverter_threshold<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span>serde<span class="at">(</span><span class="kw">default</span><span class="at">)]</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> wl_sweep_granularity<span class="op">:</span> <span class="dt">Option</span><span class="op">&lt;</span><span class="dt">f64</span><span class="op">&gt;,</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span>serde<span class="at">(</span><span class="kw">default</span><span class="at">)]</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> wl_sweep_sample_count<span class="op">:</span> <span class="dt">Option</span><span class="op">&lt;</span><span class="dt">u32</span><span class="op">&gt;,</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span>serde<span class="at">(</span><span class="kw">default</span> <span class="op">=</span> <span class="st">&quot;default_false&quot;</span><span class="at">)]</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> w_is_multiple_of_w_min<span class="op">:</span> <span class="dt">bool</span><span class="op">,</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">#[</span>serde<span class="at">(</span><span class="kw">default</span> <span class="op">=</span> <span class="st">&quot;default_false&quot;</span><span class="at">)]</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    <span class="kw">pub</span> l_is_multiple_of_l_min<span class="op">:</span> <span class="dt">bool</span><span class="op">,</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p><code>inverter_threshold</code> is the target Vinv, the input voltage at which Vout crosses Vout=Vin on a DC sweep. That’s the one number today’s tool is trying to hit.</p>
+<p>The analytical piece is small and deliberately modest. Rather than deriving Wp/Wn from a textbook long-channel square-law formula, it measures the NMOS and PMOS drain currents at a shared characterization bias and takes their ratio:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">/// Returns Wp/Wn as the ratio of the two devices&#39; simulated drain currents</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co">/// (`id`) at the normalize stage&#39;s characterization bias — both devices</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="co">/// share the same W/L there, so the ratio is meaningful without needing</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">/// to know it.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="co">///</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co">/// Deliberately uses measured `id`, not a reconstruction from `u0`/`cox`:</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="co">/// raw `u0` is a per-bin BSIM fit constant, not the true effective</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a><span class="co">/// mobility, and produces badly wrong ratios. This is only a seed for</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="co">/// `sweep_wp_for_target_vth`, which measures the real switching threshold</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a><span class="co">/// directly, so it only needs to be in the right ballpark.</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="kw">pub</span> <span class="kw">fn</span> id_based_w_l_n_p_ratio(symbols<span class="op">:</span> <span class="op">&amp;</span>SymbolTable) <span class="op">-&gt;</span> <span class="dt">f64</span> <span class="op">{</span></span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> id_n <span class="op">=</span> symbols<span class="op">.</span>get(<span class="st">&quot;nmos.id&quot;</span>)<span class="op">.</span>unwrap_or(<span class="dv">0.0</span>)<span class="op">.</span>abs()<span class="op">;</span></span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> id_p <span class="op">=</span> symbols<span class="op">.</span>get(<span class="st">&quot;pmos.id&quot;</span>)<span class="op">.</span>unwrap_or(<span class="dv">0.0</span>)<span class="op">.</span>abs()<span class="op">;</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    id_n <span class="op">/</span> id_p</span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Then the actual refinement is brute force, on purpose: regenerate and re-simulate the whole deck for a fixed grid of candidate Wp values centered on that seed, and keep whichever one’s simulated switching threshold lands closest to the target.</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">fn</span> sweep_wp_for_target_vth(</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    config<span class="op">:</span> <span class="op">&amp;</span>Config<span class="op">,</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    project_dir<span class="op">:</span> <span class="op">&amp;</span><span class="dt">Path</span><span class="op">,</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    session<span class="op">:</span> <span class="op">&amp;</span>NgspiceSession<span class="op">,</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    wn<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span> ln<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span> lp<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span> wp_seed<span class="op">:</span> <span class="dt">f64</span><span class="op">,</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>) <span class="op">-&gt;</span> <span class="dt">Result</span><span class="op">&lt;</span>(<span class="dt">f64</span><span class="op">,</span> <span class="dt">f64</span>)<span class="op">,</span> GenerateError<span class="op">&gt;</span> <span class="op">{</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> ri <span class="op">=</span> <span class="op">&amp;</span>config<span class="op">.</span>reference_inverter<span class="op">;</span></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> step <span class="op">=</span> ri<span class="op">.</span>wl_sweep_granularity<span class="op">.</span>unwrap_or(config<span class="op">.</span>environment<span class="op">.</span>min_width)<span class="op">;</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> sample_count <span class="op">=</span> ri<span class="op">.</span>wl_sweep_sample_count<span class="op">.</span>unwrap_or(DEFAULT_SWEEP_SAMPLE_COUNT)<span class="op">;</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> half <span class="op">=</span> (sample_count <span class="op">/</span> <span class="dv">2</span>) <span class="kw">as</span> <span class="dt">i32</span><span class="op">;</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> target <span class="op">=</span> ri<span class="op">.</span>inverter_threshold<span class="op">;</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    <span class="kw">let</span> <span class="kw">mut</span> best<span class="op">:</span> <span class="dt">Option</span><span class="op">&lt;</span>(<span class="dt">f64</span><span class="op">,</span> <span class="dt">f64</span><span class="op">,</span> <span class="dt">f64</span>)<span class="op">&gt;</span> <span class="op">=</span> <span class="cn">None</span><span class="op">;</span> <span class="co">// (wp, vth, |diff|)</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> i <span class="kw">in</span> <span class="op">-</span>half<span class="op">..=</span>half <span class="op">{</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>        <span class="kw">let</span> candidate <span class="op">=</span> (wp_seed <span class="op">+</span> <span class="dt">f64</span><span class="pp">::</span>from(i) <span class="op">*</span> step)<span class="op">.</span>max(config<span class="op">.</span>environment<span class="op">.</span>min_width)<span class="op">;</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>        <span class="kw">let</span> measured <span class="op">=</span> measure_switching_threshold(config<span class="op">,</span> project_dir<span class="op">,</span> session<span class="op">,</span> wn<span class="op">,</span> ln<span class="op">,</span> candidate<span class="op">,</span> lp)<span class="op">?;</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>        <span class="kw">let</span> diff <span class="op">=</span> (measured <span class="op">-</span> target)<span class="op">.</span>abs()<span class="op">;</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> best<span class="op">.</span>is_none_or(<span class="op">|</span>(_<span class="op">,</span> _<span class="op">,</span> d)<span class="op">|</span> diff <span class="op">&lt;</span> d) <span class="op">{</span></span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a>            best <span class="op">=</span> <span class="cn">Some</span>((candidate<span class="op">,</span> measured<span class="op">,</span> diff))<span class="op">;</span></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>        <span class="op">}</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    <span class="op">}</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    best<span class="op">.</span>map(<span class="op">|</span>(wp<span class="op">,</span> vth<span class="op">,</span> _)<span class="op">|</span> (wp<span class="op">,</span> vth))<span class="op">.</span>ok_or(<span class="co">/* ... */</span>)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>Each candidate is a full ngspice run: render a fresh deck, source it, run a DC sweep, measure the crossing. Nothing is cached across candidates. That’s expensive, and it’s expensive for a specific, honest reason logged right in the code:</p>
+<blockquote>
+<p>Regenerates and re-sources the whole deck per candidate rather than <code>alter</code>ing a live device’s W: this PDK’s subckt-wrapped MOSFETs don’t support in-place width alteration.</p>
+</blockquote>
+<p>That’s SKY130 being SKY130, and it’s the kind of workaround that only shows up once you actually try the “fast” path and watch it fail.</p>
+<h2 id="the-analytical-model-and-how-far-it-actually-is-from-simulation">The analytical model, and how far it actually is from simulation</h2>
+<p>Here’s the part I want to be most honest about, because it’s easy to undersell. The “analytical model” in macro_gen today does <strong>not</strong> predict switching threshold from sizing. It has no formula for Vinv(Wp, Wn, device params) at all. All it does is estimate a reasonable starting <em>ratio</em> from measured currents, threshold-independent, the same seed regardless of what Vinv you’re targeting. Every actual Vinv number in the tool’s output comes from simulation, not the model. The “analytical” layer earns its keep purely by picking a good starting point for a search that is otherwise entirely empirical.</p>
+<p>I wanted to know exactly how good that starting point is, so I ran the sweep at five different target thresholds, holding geometry fixed,<label for="sn-1" class="sidenote-ref"><sup>1</sup></label><input type="checkbox" id="sn-1" class="sidenote-toggle" aria-label="Show note 1"><span class="sidenote" role="note"><span class="sidenote-num">1</span> Wn = Ln = Lp = 0.15µm minimum length, Wn = 0.42µm minimum width, ratio-based seed, 11-sample sweep.</span> against the real SKY130 tt corner models:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: right;">Target Vinv (V)</th>
+<th style="text-align: right;">Seed Wp (µm)</th>
+<th style="text-align: right;">Final Wp (µm)</th>
+<th style="text-align: right;">Measured Vinv (V)</th>
+<th style="text-align: right;">Error (V)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0.70</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">0.4200</td>
+<td style="text-align: right;">0.8307</td>
+<td style="text-align: right;">+0.1307</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">0.4200</td>
+<td style="text-align: right;">0.8307</td>
+<td style="text-align: right;">+0.0307</td>
+</tr>
+<tr>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">0.8994</td>
+<td style="text-align: right;">−0.0006</td>
+</tr>
+<tr>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">3.2269</td>
+<td style="text-align: right;">0.9507</td>
+<td style="text-align: right;">−0.0493</td>
+</tr>
+<tr>
+<td style="text-align: right;">1.10</td>
+<td style="text-align: right;">1.1269</td>
+<td style="text-align: right;">3.2269</td>
+<td style="text-align: right;">0.9507</td>
+<td style="text-align: right;">−0.1493</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The seed Wp is identical in every row, 1.1269µm, because the analytical layer never looks at the target. That’s the honest gap: near 0.9V the seed happens to sit almost exactly on the answer (−0.6mV error),<label for="sn-2" class="sidenote-ref"><sup>2</sup></label><input type="checkbox" id="sn-2" class="sidenote-toggle" aria-label="Show note 2"><span class="sidenote" role="note"><span class="sidenote-num">2</span> Better than the sweep’s own granularity would suggest is possible.</span> because 0.9V is close to what a current-ratio-matched inverter naturally produces on this process. Move away from that point and the model has nothing to say, the tool falls back entirely on a fixed-width grid search that, at both ends of this table, ran out of room: the sweep window is ±5 steps of 0.42µm around the seed, so it floors at Wn’s width (0.42µm) for low targets and ceilings at 3.2269µm for high ones, and simply can’t reach targets outside that window no matter how far off they are. Each of these five runs took ~36 seconds and 11 full ngspice simulations to tell me that.</p>
+<p>That fixed-width, seed-blind window is a real limitation, not a rounding error, and it’s exactly the kind of thing that’s invisible until you push the tool outside the one design point (0.9V, SKY130, minimum length) it was implicitly built around.</p>
+<p>Every number in that table is real, not simplified for the post, so don’t take my word for it:</p>
+<div class="download-card">
+<div class="download-card__label">
+Reproduction bundle
+</div>
+<a class="download-card__link" href="../assets/downloads/macro-gen-dev-log-01-configs.tar.gz" download><span class="download-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span>macro-gen-dev-log-01-configs.tar.gz</a>
+<div class="download-card__hint">
+5 TOML configs (one per target Vinv) + a README with exact repro steps · 1.8 KB
+</div>
+</div>
+<h2 id="what-this-buys-us-for-architecture-level-optimization">What this buys us for architecture-level optimization</h2>
+<p>Even this small, it’s already useful for more than one Vinv. Each row in that table is a (target, sizing, achieved-result, cost-in-simulator-time) tuple, and a table like that, generated at scale across thresholds, corners, and geometries, is the raw material for the actual question I care about: given an area or power budget, which cell configurations sit on the Pareto frontier, and how does that frontier shift as you change process assumptions? That’s an architectural question, not a circuit one, but you can’t answer it without circuit-accurate characterization data feeding it. The five rows above are a toy version of exactly that data, and today it costs three minutes of wall clock for five points on one axis with everything else held fixed. That cost is the whole reason the next section exists.</p>
+<h2 id="where-this-has-to-go-smarter-search-not-just-more-brute-force">Where this has to go: smarter search, not just more brute force</h2>
+<p>Eleven full SPICE runs per design point is fine for a demo and would not survive contact with a real sweep: five thresholds × three lengths × three corners × two PDKs is 90 points, roughly 54 minutes of wall clock for one cell type, and that number only grows once NAND, NOR, and sequential cells join the grid. Brute-force grid search doesn’t scale, and it isn’t even a good use of the simulations it does run, most candidates in the table above told me nothing I couldn’t have guessed from their neighbors.</p>
+<p>A few directions I want to try, in roughly the order I’d reach for them:</p>
+<p><strong>Better search before better models.</strong> Bayesian optimization or a small evolutionary algorithm over the Wp/geometry space would spend simulation budget where the objective function is actually uncertain, instead of a fixed grid that wastes runs on candidates far from the target.<label for="sn-3" class="sidenote-ref"><sup>3</sup></label><input type="checkbox" id="sn-3" class="sidenote-toggle" aria-label="Show note 3"><span class="sidenote" role="note"><span class="sidenote-num">3</span> Like the 0.42µm floor above, hit four times in a row for no new information after the first.</span> This alone should cut the simulation count per design point by a large factor without touching accuracy.</p>
+<p><strong>Multi-objective search once there’s more than one objective.</strong> Right now there’s exactly one target, switching threshold. The moment delay, leakage, and area join it, picking a single “best” candidate stops making sense, you want a Pareto set, not a point. That’s a natural fit for evolutionary multi-objective algorithms (NSGA-II and similar), and it’s also where game-theoretic framing gets interesting: sizing decisions for cells that share a rail or a critical path aren’t independent, they’re closer to a coordination game between cells competing for the same power/delay budget, and treating library-wide sizing as a single joint optimization rather than cell-by-cell independent sweeps is the more honest formulation of the actual problem.</p>
+<p><strong>Learned surrogates once there’s enough data to learn from.</strong> A DNN or a simple ANN trained on (geometry, device params, corner) → (Vinv, delay, leakage) could replace most of the sweep with a cheap forward pass, falling back to real simulation only near the predicted optimum to verify it. And because gate topologies are naturally graphs, transistors as nodes, connections as edges, a GNN is the more principled version of that idea: a surrogate that generalizes across cell <em>topologies</em> (inverter → NAND → NOR → more complex gates) instead of needing to be retrained from scratch for each one. That’s further out than the search-algorithm work, it needs a real dataset to train on first, which is exactly what a better search strategy would start producing faster.</p>
+<p>None of this is built yet. This entry is the “here’s where we are and here’s the honest gap” post. The next one will be either the evolutionary search replacing the fixed grid, or a second cell type proving out whether today’s architecture (a single hardcoded <code>inverter</code> module) can actually support one without a rewrite. Probably in that order.</p>
+    </div>
+
+    <footer class="post-end">
+      <div class="page-tags post-tags"><a class="tag" href="../tags/macro-gen.html">macro-gen</a><a class="tag" href="../tags/developer-log.html">developer-log</a><a class="tag" href="../tags/ic-design.html">ic-design</a><a class="tag" href="../tags/characterization.html">characterization</a><a class="tag" href="../tags/rust.html">rust</a><a class="tag" href="../tags/ngspice.html">ngspice</a><a class="tag" href="../tags/evolutionary-algorithms.html">evolutionary-algorithms</a><a class="tag" href="../tags/machine-learning.html">machine-learning</a><a class="tag" href="../tags/skywater-130.html">skywater-130</a></div>
+      <aside class="related" aria-labelledby="related-title">
+        <h2 class="end-label" id="related-title">Related</h2>
+        <ul class="related-list">
+          <li><a href="../blog/macro-gen-dev-log-02-sizing-logic.html">macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort</a><span class="related-kind">Blogs</span></li>
+        </ul>
+      </aside>
+      <nav class="pager" aria-label="More from Blogs">
+        <a class="pager-link pager-prev" href="../blog/left-shift-dsa.html" rel="prev"><span class="pager-label">← Older</span><span class="pager-title">A Pragmatic Left-Shift Methodology: Tools &amp; Techniques for Exploring and Building Domain-Specific SoCs</span></a>
+        <a class="pager-link pager-next" href="../blog/macro-gen-dev-log-02-sizing-logic.html" rel="next"><span class="pager-label">Newer →</span><span class="pager-title">macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort</span></a>
+      </nav>
+    </footer>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../contact.html">contact</a>
+      <a href="../tags/index.html">tags</a>
+      <a href="../changelog.html">changelog</a>
+      <a href="../feed.rss">rss</a>
+      <a href="../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

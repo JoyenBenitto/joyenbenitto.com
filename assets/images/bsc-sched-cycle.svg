@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 372" role="img" aria-labelledby="t d"><title id="t">Why two rules cannot share a cycle</title><desc id="d">Two rules each read and write register a. Because a write must come after every read of the same register, each rule has to run before the other, which is a loop, so bsc lets only one fire.</desc><defs><marker id="ah-1A1A1A" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 Z" fill="#1A1A1A"/></marker><marker id="ah-23395D" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 Z" fill="#23395D"/></marker><marker id="ah-B5562B" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 Z" fill="#B5562B"/></marker><marker id="ah-655F55" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1,1 L9,5 L1,9 Z" fill="#655F55"/></marker><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="0.8" fill="#D6CCB7"/></pattern></defs><rect width="720" height="372" fill="#F3EDE0"/><rect width="720" height="372" fill="url(#grid)" opacity="0.9"/><text x="24" y="32" font-size="21" fill="#1A1A1A" text-anchor="start" font-family="'EB Garamond','Source Serif 4',Georgia,serif" font-weight="500" font-style="normal">Why two rules cannot share a cycle</text>
+<text x="24" y="52" font-size="14.4" fill="#655F55" text-anchor="start" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">swap_ab {a&lt;=b; b&lt;=a} and bump_a {a&lt;=a+1} both read and write a</text>
+<rect x="40" y="100" width="200" height="74" rx="3" fill="#E4EAF3" stroke="#23395D" stroke-width="1.5"/>
+<text x="140" y="128" font-size="15" fill="#23395D" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="500" font-style="normal">swap_ab</text>
+<text x="140" y="150" font-size="13.2" fill="#655F55" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">reads a, writes a</text>
+<rect x="480" y="100" width="200" height="74" rx="3" fill="#E4EAF3" stroke="#23395D" stroke-width="1.5"/>
+<text x="580" y="128" font-size="15" fill="#23395D" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="500" font-style="normal">bump_a</text>
+<text x="580" y="150" font-size="13.2" fill="#655F55" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">reads a, writes a</text>
+<rect x="300" y="240" width="120" height="64" rx="2" fill="#F8F3E8" stroke="#1A1A1A" stroke-width="1.7"/>
+<path d="M353.0,304 L360.0,295 L367.0,304" fill="none" stroke="#1A1A1A" stroke-width="1.5"/>
+<text x="308" y="276.0" font-size="13.2" fill="#655F55" text-anchor="start" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">D</text>
+<text x="412" y="276.0" font-size="13.2" fill="#655F55" text-anchor="end" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">Q</text>
+<text x="360.0" y="257" font-size="15.6" fill="#1A1A1A" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="500" font-style="normal">a</text>
+<path d="M420,272 L456,272 L456,200 L530,200 L530,174" fill="none" stroke="#23395D" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ah-23395D)"/>
+<path d="M456,272 L456,330 L90,330 L90,174" fill="none" stroke="#23395D" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ah-23395D)"/>
+<circle cx="456" cy="272" r="3.2" fill="#23395D"/>
+<text x="468" y="224" font-size="13.2" fill="#23395D" text-anchor="start" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">read</text>
+<path d="M190,174 L190,272 L300,272" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ah-1A1A1A)"/>
+<path d="M630,174 L630,316 L262,316 L262,272" fill="none" stroke="#1A1A1A" stroke-width="1.6" stroke-linejoin="round"/>
+<circle cx="262" cy="272" r="3.2" fill="#1A1A1A"/>
+<circle cx="262" cy="272" r="5" fill="#F3EDE0" stroke="#B5562B" stroke-width="1.5"/>
+<text x="256" y="296" font-size="13.2" fill="#B5562B" text-anchor="end" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">both write a,</text>
+<text x="256" y="310" font-size="13.2" fill="#B5562B" text-anchor="end" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">into one D input</text>
+<path d="M244,116 L476,116" fill="none" stroke="#23395D" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ah-23395D)"/>
+<text x="360" y="108" font-size="13.2" fill="#23395D" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">swap_ab goes first</text>
+<path d="M476,158 L244,158" fill="none" stroke="#23395D" stroke-width="1.6" stroke-linejoin="round" marker-end="url(#ah-23395D)"/>
+<text x="360" y="176" font-size="13.2" fill="#23395D" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">bump_a goes first</text>
+<circle cx="360" cy="137" r="11" fill="#F3E2D8" stroke="#B5562B" stroke-width="1.5"/>
+<path d="M354,131 L366,143 M366,131 L354,143" stroke="#B5562B" stroke-width="2"/>
+<text x="340" y="206" font-size="14.4" fill="#B5562B" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="500" font-style="normal">a loop: no valid order</text>
+<text x="340" y="222" font-size="13.2" fill="#B5562B" text-anchor="middle" font-family="'IBM Plex Mono','JetBrains Mono','Courier New',monospace" font-weight="400" font-style="normal">so one rule must wait</text>
+</svg>

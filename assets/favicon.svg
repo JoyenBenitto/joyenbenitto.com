@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <style>
+    .paper { fill: #F3EDE0; }
+    .ink { fill: #23395D; }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill: #1A1915; }
+      .ink { fill: #E8E3D6; }
+    }
+  </style>
+  <!-- A plain ink square on paper: a printer's mark. -->
+  <rect class="paper" width="32" height="32" rx="6"/>
+  <rect class="ink" x="9" y="9" width="14" height="14" rx="1"/>
+</svg>

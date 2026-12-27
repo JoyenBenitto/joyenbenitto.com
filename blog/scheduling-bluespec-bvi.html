@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>Too Many Rules, One Clock: Who Gets the Cycle? · Joyen Benitto</title>
+  <meta name="description" content="A chip has one clock and far more things to do than it has ticks. Deciding who goes when is scheduling, and a wrong answer is not slow, it is wrong. A field guide from the textbook view (ASAP, ALAP, mobility) to Bluespec, where a conflict costs one AND gate, with circuit diagrams, real bsc output, the .sched file and BVI schedule annotations.">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="Too Many Rules, One Clock: Who Gets the Cycle?">
+  <meta property="og:description" content="A chip has one clock and far more things to do than it has ticks. Deciding who goes when is scheduling, and a wrong answer is not slow, it is wrong. A field guide from the textbook view (ASAP, ALAP, mobility) to Bluespec, where a conflict costs one AND gate, with circuit diagrams, real bsc output, the .sched file and BVI schedule annotations.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://joyenbenitto.com/blog/scheduling-bluespec-bvi.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/blog/scheduling-bluespec-bvi.html">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../feed.atom">
+  <link rel="preload" href="../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+  <meta name="giggle-root" content="../">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/search.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../blog/index.html" class="active" aria-current="page">Blogs</a></li>
+      <li><a href="../archive/index.html">Archives</a></li>
+      <li><a href="../research.html">Research</a></li>
+      <li><a href="../gallery.html">Gallery</a></li>
+      <li><a href="../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="reading-progress" aria-hidden="true"></div>
+
+<main class="page-main" id="main">
+  <article class="post-layout has-toc">
+    <header class="post-header">
+      <p class="post-kicker">
+        <a href="../blog/index.html">Blogs</a>
+        <span class="kicker-sep" aria-hidden="true">·</span><time datetime="2025-04-08">8 Apr 2025</time>
+        <span class="kicker-sep" aria-hidden="true">·</span><span>14 min read</span>
+        
+        
+      </p>
+      <h1 class="post-title">Too Many Rules, One Clock: Who Gets the Cycle?</h1>
+      <p class="post-desc">A chip has one clock and far more things to do than it has ticks. Deciding who goes when is scheduling, and a wrong answer is not slow, it is wrong. A field guide from the textbook view (ASAP, ALAP, mobility) to Bluespec, where a conflict costs one AND gate, with circuit diagrams, real bsc output, the .sched file and BVI schedule annotations.</p>
+      <p class="post-updated">Updated <time datetime="2026-11-02">2 Nov 2026</time></p>
+    </header>
+
+    <nav class="toc" aria-label="Contents">
+      <details class="toc-details">
+        <summary class="toc-summary">Contents</summary>
+<ul>
+<li><a href="#why-anyone-should-care" id="toc-why-anyone-should-care">Why anyone should care</a></li>
+<li><a href="#part-1-tetris-with-a-deadline" id="toc-part-1-tetris-with-a-deadline">Part 1: Tetris with a deadline</a></li>
+<li><a href="#part-2-bluespec-changes-the-question" id="toc-part-2-bluespec-changes-the-question">Part 2: Bluespec changes the question</a></li>
+<li><a href="#part-3-case-study-or-how-to-referee-a-clock-cycle" id="toc-part-3-case-study-or-how-to-referee-a-clock-cycle">Part 3: Case study, or how to referee a clock cycle</a>
+<ul>
+<li><a href="#a-rule-is-a-block-of-wires" id="toc-a-rule-is-a-block-of-wires">A rule is a block of wires</a></li>
+<li><a href="#reads-see-the-old-value-writes-land-at-the-clock-edge" id="toc-reads-see-the-old-value-writes-land-at-the-clock-edge">Reads see the old value, writes land at the clock edge</a></li>
+<li><a href="#four-relations-from-always-fine-to-never" id="toc-four-relations-from-always-fine-to-never">Four relations, from “always fine” to “never”</a></li>
+<li><a href="#the-happy-case-a-pipeline-where-everyone-fires" id="toc-the-happy-case-a-pipeline-where-everyone-fires">The happy case: a pipeline where everyone fires</a></li>
+<li><a href="#when-two-rules-each-insist-on-going-first" id="toc-when-two-rules-each-insist-on-going-first">When two rules each insist on going first</a></li>
+<li><a href="#the-loser-gets-one-and-gate" id="toc-the-loser-gets-one-and-gate">The loser gets one AND gate</a></li>
+<li><a href="#reading-the-.sched-file" id="toc-reading-the-.sched-file">Reading the <code>.sched</code> file</a></li>
+<li><a href="#what-a-bvi-schedule-line-really-says" id="toc-what-a-bvi-schedule-line-really-says">What a BVI <code>schedule</code> line really says</a></li>
+</ul></li>
+<li><a href="#what-to-tell-people-at-parties" id="toc-what-to-tell-people-at-parties">What to tell people at parties</a></li>
+<li><a href="#bibliography" id="toc-bibliography">References</a></li>
+</ul>
+      </details>
+    </nav>
+
+    <div class="prose post-body">
+<p>Picture a restaurant kitchen with one stove, forty orders, and a rule that every dish must reach the table at exactly the same instant, forever. That is a chip. The stove is a functional unit, the orders are your operations, the instant is the clock edge, and the head chef is a <strong>scheduler</strong>. This post is about how that chef thinks, first in general, then in one compiler, the Bluespec Compiler (bsc) <span class="citation" data-cites="bsc"><a href="#ref-bsc" role="doc-biblioref">[1]</a></span>, which writes its decisions to a file (<code>.sched</code>) that you can open and check. A rare thing in engineering: a compiler that shows its work.</p>
+<h2 id="why-anyone-should-care">Why anyone should care</h2>
+<p><strong>The clock is brutally short.</strong> At 3 GHz a cycle lasts a third of a nanosecond. In that time light travels about 10 cm in vacuum, and a signal on silicon manages less. Every cycle, the hardware must settle who reads what, who writes what, and who waits, and there is nobody to ask.</p>
+<p><strong>There is no operating system to sort it out.</strong> Software has a scheduler too, but it is a program that runs on the machine, queues things, takes locks and apologises later. A circuit has no later. Its scheduler is not running on the chip, it <strong>is</strong> the chip, frozen into wires and enable gates at compile time.</p>
+<p><strong>Getting it wrong is not slow, it is wrong.</strong> In software a bad schedule makes the program slower. In hardware it can make two things drive one register in the same cycle, and the result is not a performance bug, it is a different circuit than the one you meant. A good schedule decides three things at once:</p>
+<ul>
+<li><strong>Speed:</strong> how many cycles the job takes.</li>
+<li><strong>Area:</strong> how many adders and multipliers you pay for, because units that never run together can be shared.</li>
+<li><strong>Correctness:</strong> that every cycle behaves like some orderly sequence of events, so the design means what you wrote.</li>
+</ul>
+<p>And the stakes grow with the designs. Nobody schedules a million operations by hand, so we hand the job to a compiler. Which means the useful question is not only “is the compiler clever” but “can I see <strong>why</strong> it decided that”. Hold that thought, because it is what the <code>.sched</code> file is for.</p>
+<h2 id="part-1-tetris-with-a-deadline">Part 1: Tetris with a deadline</h2>
+<p>Take a computation written as a <strong>sequence graph</strong>: nodes are operations, edges are data dependencies, and the graph has no cycles <span class="citation" data-cites="demicheli1994"><a href="#ref-demicheli1994" role="doc-biblioref">[2]</a></span>. Scheduling gives each operation a <strong>control step</strong>, which is a clock cycle in the finished circuit, so that:</p>
+<ol type="1">
+<li>No operation runs before its inputs are ready (the dependency constraint).</li>
+<li>No step uses more functional units than exist (the resource constraint).</li>
+<li>The total number of steps meets the latency budget (the timing constraint).</li>
+</ol>
+<p>Two simple algorithms bound the answer. <strong>ASAP</strong> (as soon as possible) puts every operation in the earliest step its inputs allow. That gives the shortest possible schedule, but assumes you have unlimited adders and multipliers. <strong>ALAP</strong> (as late as possible) works backward from the latency budget and puts every operation in the latest step that still lets its successors finish in time.</p>
+<p>The distance between the two is an operation’s <strong>mobility</strong>: how many steps it can slide without breaking anything. Operations with zero mobility form the <strong>critical path</strong>, and they are pinned. Everything else is wiggle room, and spending that wiggle room wisely is the scheduler’s entire job.</p>
+<figure>
+<img src="../assets/images/bsc-sched-asap.svg" alt="Figure 1: Five operations with a budget of three cycles. n1 to n4 form a chain of three and have no room. n5 depends on nothing, so it can go in any step." />
+<figcaption aria-hidden="true">Figure 1: Five operations with a budget of three cycles. n1 to n4 form a chain of three and have no room. n5 depends on nothing, so it can go in any step.</figcaption>
+</figure>
+<p>Mobility is where hardware cost is decided. If the three operations n1, n2 and n5 all sit in step 1, you need three units. If the scheduler moves n5 to step 3, step 1 needs only two and the third is never built. Moving work into the gaps so that fewer units are needed is the whole game of <strong>resource-constrained scheduling</strong>.</p>
+<p>That problem is NP-hard in general, which is the polite way of saying nobody is going to solve it by staring harder. In practice tools use heuristics such as list scheduling, which fills each step greedily with the ready operations that have the least mobility <span class="citation" data-cites="demicheli1994"><a href="#ref-demicheli1994" role="doc-biblioref">[2]</a></span>. The result is a table “operation to step”, which becomes a <strong>finite state machine</strong>: a counter that, in each step, enables the right units and steers the right registers. The notes on <a href="../archive/architecture/scheduling-algorithms.html">scheduling algorithms</a> and <a href="../archive/architecture/abstract-models.html">abstract synthesis models</a> in the archive have the formal treatment.</p>
+<h2 id="part-2-bluespec-changes-the-question">Part 2: Bluespec changes the question</h2>
+<p>Bluespec does not do any of that. There is no sequence graph, no control step assigned to each operation, no state machine generated for you. You write <strong>rules</strong>, each a guard and an action, and every rule is a candidate to fire in <strong>every</strong> clock cycle. What the scheduler decides is a different thing: <strong>which rules may fire in the same cycle</strong>, and in what logical order.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th></th>
+<th>Classical scheduling</th>
+<th>Bluespec’s scheduler</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The unit being placed</td>
+<td>An operation (add, multiply)</td>
+<td>A rule or method (a whole atomic action)</td>
+</tr>
+<tr>
+<td>What it decides</td>
+<td>Which cycle each operation runs in</td>
+<td>Which rules can fire together in one cycle</td>
+</tr>
+<tr>
+<td>The constraint</td>
+<td>Dependencies, units, latency</td>
+<td>Conflicts between rules, as a partial order</td>
+</tr>
+<tr>
+<td>The output</td>
+<td>A table, then a state machine</td>
+<td>Enable logic: AND gates on the rules that lose</td>
+</tr>
+<tr>
+<td>Method</td>
+<td>Heuristics such as list scheduling</td>
+<td>A graph of pairwise relations, and a choice of winner</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The promise Bluespec makes is the one that matters: if a set of rules fires in one cycle, the result is <strong>as if</strong> they had run one after another in some order. The scheduler’s job is to find that order, or, when none exists, to stop one of the rules. The rest of this post is that job, drawn as hardware.</p>
+<h2 id="part-3-case-study-or-how-to-referee-a-clock-cycle">Part 3: Case study, or how to referee a clock cycle</h2>
+<h3 id="a-rule-is-a-block-of-wires">A rule is a block of wires</h3>
+<p>A rule is a guard and a body that changes some registers. The mental model is software-like, one rule fires at a time, completely or not at all. The hardware does better than that, it fires many rules in the same clock cycle, as long as the result looks as if they had run one after another.</p>
+<p>So what does a rule become? Take <code>rule bump_a (a &lt; 200); a &lt;= a + 1; endrule</code>. It becomes the circuit below. The guard is a comparator. The body is an adder. The register’s write-enable pin is driven by a signal bsc calls <code>WILL_FIRE</code>.</p>
+<figure>
+<img src="../assets/images/bsc-sched-rule.svg" alt="Figure 2: One rule as hardware. Register a is read by the guard and by the adder. The guard becomes CAN_FIRE, and an AND gate with the arbiter turns it into WILL_FIRE, which is the register’s enable." />
+<figcaption aria-hidden="true">Figure 2: One rule as hardware. Register a is read by the guard and by the adder. The guard becomes CAN_FIRE, and an AND gate with the arbiter turns it into WILL_FIRE, which is the register’s enable.</figcaption>
+</figure>
+<p>Two signals matter, and the whole scheduler is about the gap between them:</p>
+<ul>
+<li><strong><code>CAN_FIRE</code></strong> is the rule’s guard and nothing else. It says “the conditions are right”.</li>
+<li><strong><code>WILL_FIRE</code></strong> is <code>CAN_FIRE</code> AND NOT (any more urgent rule that conflicts with this one is firing). It says “go”.</li>
+</ul>
+<p>A rule that conflicts with nobody has <code>WILL_FIRE = CAN_FIRE</code>, and costs no extra gates. Rules that can share a cycle cost no arbitration hardware at all. The cost sits in the rules that cannot.</p>
+<h3 id="reads-see-the-old-value-writes-land-at-the-clock-edge">Reads see the old value, writes land at the clock edge</h3>
+<p>One physical fact explains nearly every scheduling decision. In a clocked register, a read during the cycle sees the value from before the edge, and a write only takes effect at the next edge. Inside a single cycle, <strong>every read happens before every write</strong>, whatever order the rules are written in.</p>
+<p>That is why <code>rule swap; a &lt;= b; b &lt;= a; endrule</code> really swaps two registers, with no temporary: both reads see the old values. No time travel is involved: the hardware simply looks before anyone moves.</p>
+<p>It also gives the scheduler its one rule of thumb. If rule X reads register <code>r</code> and rule Y writes it, both can fire in the same cycle, but <strong>only in the order X, then Y</strong>, because X’s read must come before Y’s write. Bsc writes that as <code>r.read SB r.write</code>, “read is sequenced before write”.</p>
+<h3 id="four-relations-from-always-fine-to-never">Four relations, from “always fine” to “never”</h3>
+<p>Between any two methods (a rule is just a method nobody calls) bsc tracks one of four relations.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Relation</th>
+<th>Meaning</th>
+<th>In hardware</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CF</code>, conflict-free</td>
+<td>Same cycle, either order</td>
+<td>No wires between them at all</td>
+</tr>
+<tr>
+<td><code>SB</code>, sequenced before</td>
+<td>Same cycle, but the first goes first</td>
+<td>The first behaves as if it ran first. Nothing may flow backwards from the second</td>
+</tr>
+<tr>
+<td><code>SBR</code>, sequenced before, restricted</td>
+<td>Like <code>SB</code>, but not from the same rule</td>
+<td>One rule may not call both</td>
+</tr>
+<tr>
+<td><code>C</code>, conflict</td>
+<td>Never in the same cycle</td>
+<td>An AND gate on one of them (the arbiter)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="the-happy-case-a-pipeline-where-everyone-fires">The happy case: a pipeline where everyone fires</h3>
+<p>Before the failures, here is what good Bluespec looks like. A three-stage pipeline: one rule produces numbers, one squares them, one consumes the results. The rules never touch the same register. They only meet at <strong>FIFOs</strong>, which is the trick, because a FIFO’s <code>enq</code> and <code>deq</code> are conflict-free.</p>
+<pre class="bluespec"><code>import FIFO::*;
+
+(* synthesize *)
+module mkTop (Empty);
+  Reg#(UInt#(8)) n    &lt;- mkReg(1);
+  Reg#(UInt#(8)) cyc  &lt;- mkReg(0);
+  FIFO#(UInt#(8)) q1  &lt;- mkFIFO;
+  FIFO#(UInt#(8)) q2  &lt;- mkFIFO;
+
+  rule tick;
+    cyc &lt;= cyc + 1;
+    if (cyc == 9) $finish;
+  endrule
+
+  rule produce (n &lt;= 6);
+    q1.enq(n);
+    n &lt;= n + 1;
+    $display(&quot;cycle %0d  produce  %0d&quot;, cyc, n);
+  endrule
+
+  rule square;
+    let x = q1.first;
+    q2.enq(x * x);
+    q1.deq;
+    $display(&quot;cycle %0d  square   %0d -&gt; %0d&quot;, cyc, x, x * x);
+  endrule
+
+  rule consume;
+    $display(&quot;cycle %0d  consume  %0d&quot;, cyc, q2.first);
+    q2.deq;
+  endrule
+endmodule</code></pre>
+<p>Build the schedule and a simulator, and run it:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">bsc</span> <span class="at">-sim</span> <span class="at">-u</span> <span class="at">-show-schedule</span> Top.bsv     <span class="co"># writes mkTop.sched</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">bsc</span> <span class="at">-sim</span> <span class="at">-e</span> mkTop <span class="at">-o</span> sim               <span class="co"># links the Bluesim executable</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">./sim</span></span></code></pre></div>
+<p>The schedule file is the quiet part, and quiet is good:</p>
+<pre class="text wide"><code>Rule: produce    Predicate: q1.i_notFull &amp;&amp; (n &lt;= 8&#39;d6)       Blocking rules: (none)
+Rule: square     Predicate: q2.i_notFull &amp;&amp; q1.i_notEmpty     Blocking rules: (none)
+Rule: consume    Predicate: q2.i_notEmpty                     Blocking rules: (none)
+Rule: tick       Predicate: True                              Blocking rules: (none)
+
+Logical execution order: produce, square, consume, tick</code></pre>
+<p>Nobody blocks anybody, so every rule’s <code>WILL_FIRE</code> is just its guard: no arbiter, no extra gates. The predicates are the FIFOs’ own “not full” and “not empty” signals, which is how backpressure comes for free. Now the simulation:</p>
+<pre class="text wide"><code>cycle 0  produce  1
+cycle 1  produce  2
+cycle 1  square   1 -&gt; 1
+cycle 2  produce  3
+cycle 2  square   2 -&gt; 4
+cycle 2  consume  1
+cycle 3  produce  4
+cycle 3  square   3 -&gt; 9
+cycle 3  consume  4
+cycle 4  produce  5
+cycle 4  square   4 -&gt; 16
+cycle 4  consume  9
+cycle 5  produce  6
+cycle 5  square   5 -&gt; 25
+cycle 5  consume  16
+cycle 6  square   6 -&gt; 36
+cycle 6  consume  25
+cycle 7  consume  36</code></pre>
+<p>Read it by cycle. Cycle 0 only <code>produce</code> has anything to do. By cycle 2 all three stages are busy at once, and from cycles 3 to 5 the pipeline is full, with three rules firing in the <strong>same clock cycle</strong>, each on different data. After <code>produce</code> stops at 6, the pipeline drains. This is the scheduler’s whole promise made visible: many rules per cycle, and every cycle still behaves as if the rules had run one after another (the logical order above).</p>
+<h3 id="when-two-rules-each-insist-on-going-first">When two rules each insist on going first</h3>
+<p>Here are two rules that both read and write register <code>a</code>:</p>
+<pre class="bluespec"><code>rule swap_ab;          a &lt;= b; b &lt;= a;  endrule
+rule bump_a (a &lt; 200); a &lt;= a + 1;      endrule</code></pre>
+<p><code>swap_ab</code> reads <code>a</code>, so it must come before <code>bump_a</code>’s write of <code>a</code>. And <code>bump_a</code> reads <code>a</code>, so it must come before <code>swap_ab</code>’s write of <code>a</code>. Each must go first. That is a loop, and a loop has no sequential order. It is two people holding a door for each other, forever. So the two rules can never share a cycle.</p>
+<figure>
+<img src="../assets/images/bsc-sched-cycle.svg" alt="Figure 3: The two rules each read register a and each write it. The two “goes first” arrows form a loop, so there is no order in which both could fire in one cycle." />
+<figcaption aria-hidden="true">Figure 3: The two rules each read register a and each write it. The two “goes first” arrows form a loop, so there is no order in which both could fire in one cycle.</figcaption>
+</figure>
+<p>This is real bsc output for that code, where bsc tells you what it decided:</p>
+<pre class="text wide"><code>Warning: &quot;Top.bsv&quot;, line 18, column 8: (G0010)
+  Rule &quot;swap_ab&quot; was treated as more urgent than &quot;bump_a&quot;. Conflicts:
+    &quot;swap_ab&quot; cannot fire before &quot;bump_a&quot;: calls to a.write vs. a.read
+    &quot;bump_a&quot; cannot fire before &quot;swap_ab&quot;: calls to a.write vs. a.read</code></pre>
+<p>Notice that the cause is a <strong>read-then-write on the same register</strong>, not a design mistake. Bsc found the loop on its own, and it names the two calls that collide (<code>a.write vs. a.read</code>). That is enough to fix it. There are two ways out, and one of them is a trap.</p>
+<p><strong>Way 1: pick the winner.</strong> Add <code>(* descending_urgency = "swap_ab, bump_a" *)</code> above the rules. The <code>G0010</code> warning goes away, because you have now made the decision yourself. But look at what bsc says next:</p>
+<pre class="text wide"><code>Warning: &quot;Top.bsv&quot;, line 8, column 8: (G0021)
+  According to the generated schedule, rule `bump_a&#39; can never fire.
+
+Rule: bump_a
+Predicate: a &lt; 8&#39;d200
+Blocking rules: swap_ab</code></pre>
+<p><code>swap_ab</code> has no guard, so it is ready every single cycle, and <code>bump_a</code> never gets a turn. Choosing a winner does not give the loser a life. This is the trap: the warning disappeared and the bug did not.</p>
+<p><strong>Way 2: make the rules never want the same cycle.</strong> Give them guards that cannot both be true:</p>
+<pre class="bluespec"><code>rule swap_ab (a &gt;= 200); a &lt;= b; b &lt;= a;  endrule
+rule bump_a  (a &lt; 200);  a &lt;= a + 1;      endrule</code></pre>
+<p>Bsc proves the two guards are disjoint, so there is no conflict to resolve:</p>
+<pre class="text wide"><code>Rule: swap_ab    Blocking rules: (none)
+Rule: bump_a     Blocking rules: (none)
+Logical execution order: swap_ab, bump_a</code></pre>
+<p>No warning, no arbiter, and both rules run when they should. When the scheduler complains, the best answer is usually to tell it something true about your design, not to overrule it.</p>
+<h3 id="the-loser-gets-one-and-gate">The loser gets one AND gate</h3>
+<p>When two rules conflict and cannot be separated, bsc has to pick who wins. It picks a winner (the more urgent rule) and gates the other. The loser gets one AND gate and a polite “not this cycle”. Here is the generated hardware for a case where the loser can really fire, a rule <code>feed (src &lt; 150)</code> and a rule <code>wipe (src[0] == 1)</code> that both want the same BVI port:</p>
+<figure>
+<img src="../assets/images/bsc-sched-arbiter.svg" alt="Figure 4: Arbitration. The winner’s guard goes straight to its enable. The loser’s guard passes through an AND gate whose second input is the inverted guard of the winner." />
+<figcaption aria-hidden="true">Figure 4: Arbitration. The winner’s guard goes straight to its enable. The loser’s guard passes through an AND gate whose second input is the inverted guard of the winner.</figcaption>
+</figure>
+<p>That is the entire cost. In the Verilog bsc generated:</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode verilog"><code class="sourceCode verilog"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="kw">assign</span> acc<span class="dt">$PUT_EN</span> <span class="op">=</span> src <span class="op">&lt;</span> <span class="bn">8&#39;d150</span> <span class="op">;</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="kw">assign</span> acc<span class="dt">$CLR_EN</span> <span class="op">=</span> src<span class="op">[</span><span class="dv">0</span><span class="op">]</span> <span class="op">&amp;&amp;</span> src <span class="op">&gt;=</span> <span class="bn">8&#39;d150</span> <span class="op">;</span></span></code></pre></div>
+<p><code>CLR_EN</code> is the loser’s own guard (<code>src[0]</code>), AND NOT the winner’s guard (<code>src &lt; 150</code>, which bsc simplified into <code>src &gt;= 150</code>). Bsc has names for these signals, <code>CAN_FIRE_RL_x</code> and <code>WILL_FIRE_RL_x</code>, but it inlines them by default. Compile with <code>-keep-fires</code> and they stay in the Verilog as named wires. And one more thing you can see in the real output: if the winner’s guard is always true, the loser can <strong>never</strong> fire. Bsc says so (<code>G0021</code>: “rule <code>wipe' can never fire") and deletes the loser's hardware. When I first wrote</code>feed` with no guard, that is what happened.</p>
+<h3 id="reading-the-.sched-file">Reading the <code>.sched</code> file</h3>
+<p>Compile with <code>-show-schedule</code> and bsc writes <code>&lt;module&gt;.sched</code>, a plain-text summary of everything above for each synthesized module. It is the closest thing a compiler has to a confession. It has two flavours, one for modules that contain rules and one for modules that only offer methods to the outside.</p>
+<p><strong>A module with rules</strong> (a <code>mkTop</code> with three rules, <code>feed</code>, <code>watch</code> and <code>wipe</code>, using the BVI from the next section):</p>
+<pre class="text wide"><code>Rule schedule
+-------------
+Rule: feed
+Predicate: src &lt; 8&#39;d150
+Blocking rules: (none)
+
+Rule: watch
+Predicate: True
+Blocking rules: (none)
+
+Rule: wipe
+Predicate: src[0]
+Blocking rules: feed
+
+Logical execution order: watch, feed, wipe</code></pre>
+<ul>
+<li><strong><code>Predicate</code></strong> is <code>CAN_FIRE</code>: the guard, after simplification.</li>
+<li><strong><code>Blocking rules</code></strong> lists the more urgent rules that can stop this one. <code>wipe</code> is blocked by <code>feed</code>, which is the AND gate of Figure 4. An empty list means <code>WILL_FIRE = CAN_FIRE</code>.</li>
+<li><strong><code>Logical execution order</code></strong> is the imaginary sequential order that everything in one cycle is equivalent to. This is the “X, then Y” from before. <code>watch</code> comes first because it reads the BVI’s <code>get</code>, and <code>get</code> is declared <code>SB</code> both <code>put</code> and <code>clear</code>.</li>
+</ul>
+<p><strong>A module that offers methods</strong> (a counter, <code>r</code> is an 8-bit register):</p>
+<pre class="bluespec"><code>module mkCtr (Ctr);
+  Reg#(Bit#(8)) r &lt;- mkReg(0);
+  method Action inc; r &lt;= r + 1; endmethod
+  method Action dec; r &lt;= r - 1; endmethod
+  method Bit#(8) value = r;
+endmodule</code></pre>
+<pre class="text wide"><code>Method schedule
+---------------
+Method: inc
+Ready signal: True
+Sequenced after: value
+Conflicts: inc, dec
+
+Method: dec
+Ready signal: True
+Sequenced after: value
+Conflicts: inc, dec
+
+Method: value
+Ready signal: True
+Conflict-free: value
+Sequenced before: inc, dec
+
+Logical execution order: value, inc, dec</code></pre>
+<p>This is the same information, but now it is the module’s <strong>contract with its parent</strong>, and it is what the parent’s scheduler will use. <code>Ready signal</code> is the method’s guard, <code>Sequenced before/after</code>, <code>Conflict-free</code> and <code>Conflicts</code> are the four relations of the table above, listed per method.</p>
+<figure>
+<img src="../assets/images/bsc-sched-timeline.svg" alt="Figure 5: The mkCtr schedule drawn as one cycle. value reads r at the start and returns the old value. inc and dec each read r and write it, so each needs the other to go second, and they conflict." />
+<figcaption aria-hidden="true">Figure 5: The mkCtr schedule drawn as one cycle. value reads r at the start and returns the old value. inc and dec each read r and write it, so each needs the other to go second, and they conflict.</figcaption>
+</figure>
+<p>Read the figure left to right. <code>value</code> only reads, so it comes first and never blocks anybody. <code>inc</code> and <code>dec</code> each read the register and write it, which is the loop of Figure 3 again, so the file says <code>Conflicts: inc, dec</code>. Notice that <code>inc</code> is listed as conflicting with <strong>itself</strong>: two calls to <code>inc</code> in the same cycle would be two read-modify-writes, which is the same loop.</p>
+<h3 id="what-a-bvi-schedule-line-really-says">What a BVI <code>schedule</code> line really says</h3>
+<p>Everything so far was bsc working out the relations itself, by looking at which registers each method touches. A BVI import removes that. The module is Verilog, bsc cannot see inside it, and so you have to <strong>tell</strong> bsc the relations, with <code>schedule</code> lines:</p>
+<pre class="bluespec"><code>interface Acc_Ifc;
+  method Action put(Bit#(8) x);
+  method Action clear;
+  method Bit#(8) get;
+endinterface
+
+import &quot;BVI&quot; acc =
+module mkAcc (Acc_Ifc);
+  default_clock clk(CLK, (*unused*) CLK_GATE);
+  default_reset rst(RST_N);
+  method put(PUT_X) enable(PUT_EN) clocked_by(clk) reset_by(rst);
+  method clear() enable(CLR_EN)    clocked_by(clk) reset_by(rst);
+  method GET_X get()               clocked_by(clk) reset_by(rst);
+  schedule get CF get;
+  schedule get SB (put, clear);
+  schedule put C (put, clear);
+  schedule clear C clear;
+endmodule</code></pre>
+<figure>
+<img src="../assets/images/bsc-sched-bvi.svg" alt="Figure 6: The BVI import is a Verilog black box with three methods. The four schedule lines fill in a three-by-three table of relations, which is all bsc will ever know about the module." />
+<figcaption aria-hidden="true">Figure 6: The BVI import is a Verilog black box with three methods. The four schedule lines fill in a three-by-three table of relations, which is all bsc will ever know about the module.</figcaption>
+</figure>
+<p>Each line is a promise about the Verilog:</p>
+<ul>
+<li><code>get SB (put, clear)</code>: “reading <code>get</code> never sees a <code>put</code> or <code>clear</code> from the same cycle”. The Verilog must really behave that way, for example by returning a register’s old value.</li>
+<li><code>put C (put, clear)</code> and <code>clear C clear</code>: “the module cannot take two of these in one cycle”. Perhaps they write the same register, so bsc must never enable both.</li>
+<li>A line like <code>schedule m CF (a, b, c)</code> names <strong>every pair</strong> between the left list and the right list. It is a table written as one sentence.</li>
+</ul>
+<p>The Verilog behind that import is small. It honours the promises: <code>GET_X</code> is a register, so <code>get</code> sees last cycle’s value, and <code>clear</code> beats <code>put</code>, so the two truly cannot both act.</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode verilog"><code class="sourceCode verilog"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a><span class="kw">module</span> acc<span class="op">(</span>CLK<span class="op">,</span> RST_N<span class="op">,</span> PUT_X<span class="op">,</span> PUT_EN<span class="op">,</span> CLR_EN<span class="op">,</span> GET_X<span class="op">);</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span>        CLK<span class="op">,</span> RST_N<span class="op">,</span> PUT_EN<span class="op">,</span> CLR_EN<span class="op">;</span></span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span>  <span class="op">[</span><span class="dv">7</span><span class="op">:</span><span class="dv">0</span><span class="op">]</span> PUT_X<span class="op">;</span></span>
+<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>  <span class="dt">output</span> <span class="op">[</span><span class="dv">7</span><span class="op">:</span><span class="dv">0</span><span class="op">]</span> GET_X<span class="op">;</span></span>
+<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>  <span class="dt">reg</span>    <span class="op">[</span><span class="dv">7</span><span class="op">:</span><span class="dv">0</span><span class="op">]</span> total<span class="op">;</span></span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>  <span class="kw">assign</span> GET_X <span class="op">=</span> total<span class="op">;</span>                 <span class="co">// registered: get sees last cycle&#39;s value</span></span>
+<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">always</span> <span class="op">@(</span><span class="kw">posedge</span> CLK<span class="op">)</span></span>
+<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>    <span class="kw">if</span> <span class="op">(!</span>RST_N<span class="op">)</span>       total <span class="op">&lt;=</span> <span class="bn">8&#39;d0</span><span class="op">;</span></span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>    <span class="kw">else</span> <span class="kw">if</span> <span class="op">(</span>CLR_EN<span class="op">)</span>  total <span class="op">&lt;=</span> <span class="bn">8&#39;d0</span><span class="op">;</span>    <span class="co">// clear beats put, so they truly conflict</span></span>
+<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    <span class="kw">else</span> <span class="kw">if</span> <span class="op">(</span>PUT_EN<span class="op">)</span>  total <span class="op">&lt;=</span> total <span class="op">+</span> PUT_X<span class="op">;</span></span>
+<span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a><span class="kw">endmodule</span></span></code></pre></div>
+<p>And a top module that uses it, with the three rules from the <code>.sched</code> listing above:</p>
+<pre class="bluespec"><code>(* synthesize *)
+module mkTop (Empty);
+  Acc_Ifc acc &lt;- mkAcc;
+  Reg#(Bit#(8)) src  &lt;- mkReg(0);
+  Reg#(Bit#(8)) seen &lt;- mkReg(0);
+  rule feed (src &lt; 150);    acc.put(src); src &lt;= src + 1; endrule
+  rule watch;               seen &lt;= acc.get;              endrule
+  rule wipe (src[0] == 1);  acc.clear;                    endrule
+endmodule</code></pre>
+<div class="sourceCode" id="cb17"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="ex">bsc</span> <span class="at">-verilog</span> <span class="at">-u</span> <span class="at">-show-schedule</span> Top.bsv    <span class="co"># mkTop.v, mkTop.sched</span></span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a><span class="ex">iverilog</span> <span class="at">-o</span> sim mkTop.v acc.v             <span class="co"># bsc&#39;s Verilog and the hand-written one fit together</span></span></code></pre></div>
+<p>The schedule it produces is the one listed earlier, and you can now trace every line of it back to an annotation. <code>watch</code> goes first because <code>get SB put</code>, and <code>wipe</code> is blocked by <code>feed</code> because <code>put C clear</code>. The whole schedule came from four lines.</p>
+<p><strong>Bsc takes the lines on trust, because it cannot read the Verilog.</strong> It checks what it can see, which is how you call the module. Call one method with two different arguments in the same cycle and it refuses, since that needs two input ports:</p>
+<pre class="text wide"><code>Error: &quot;Top.bsv&quot;, line 12, column 11: (G0002)
+  `acc.put&#39; needs more than 1 ports for the following uses:
+      `acc.put 8&#39;d1&#39; at &quot;Top.bsv&quot;, line 12, column 11
+      `acc.put 8&#39;d2&#39; at &quot;Top.bsv&quot;, line 12, column 11</code></pre>
+<p>But whether the Verilog can really do two things at once is something only you know. So lie, and bsc believes you. Declare <code>schedule (put, clear) CF (put, clear)</code> against the same <code>acc.v</code>, call <code>put</code> from one rule and <code>clear</code> from another, and bsc compiles it without a single warning:</p>
+<div class="sourceCode" id="cb19"><pre class="sourceCode verilog"><code class="sourceCode verilog"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="kw">assign</span> acc<span class="dt">$PUT_EN</span> <span class="op">=</span> <span class="bn">1&#39;d1</span> <span class="op">;</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a><span class="kw">assign</span> acc<span class="dt">$CLR_EN</span> <span class="op">=</span> <span class="bn">1&#39;d1</span> <span class="op">;</span></span></code></pre></div>
+<p>Both enables are high in every cycle, and the Verilog quietly decides that <code>clear</code> wins. The schedule file says <code>Blocking rules: (none)</code> and looks perfect. It is a lovely, confident, wrong schedule. A <code>schedule</code> line is part of the hardware’s specification, so it deserves the same care as the Verilog next to it.</p>
+<p>Leave a pair out and bsc does not guess optimistically either:</p>
+<pre class="text wide"><code>Warning: &quot;Top.bsv&quot;, line 11, column 20: (P0200)
+  No scheduling annotation given between method `put&#39; and methods (`put&#39;, `clear&#39;)
+  Assuming conflict.
+Warning: &quot;Top.bsv&quot;, line 11, column 20: (P0200)
+  No scheduling annotation given between method `get&#39; and methods (`put&#39;, `clear&#39;)
+  Assuming sequenced-before.</code></pre>
+<p>I got that by deleting the <code>get SB</code> and <code>put C</code> lines. Pairs of action methods are assumed to conflict. A value method against an action method is assumed <code>SB</code>, with the value method first. Both are the safe choice.</p>
+<h2 id="what-to-tell-people-at-parties">What to tell people at parties</h2>
+<ul>
+<li><strong>Scheduling is a question you can ask at two levels.</strong> “In which cycle does each operation run” and “which actions may share a cycle” are different problems, with different algorithms and different hardware.</li>
+<li><strong>Reads before writes explains most of it.</strong> Inside one clock cycle every read sees the old value and every write lands at the edge. Almost every conflict in Bluespec is a read-then-write loop between two rules.</li>
+<li><strong>A conflict costs one AND gate.</strong> Rules that can share a cycle cost nothing. Only the loser of a conflict gets an arbiter, so scheduling in Bluespec is mostly about not creating loops.</li>
+<li><strong>Read the <code>.sched</code> file.</strong> It is the compiler showing its work: the guards, who blocks whom, and the order everything is equivalent to.</li>
+<li><strong>Where annotations replace analysis, they are a promise.</strong> A BVI <code>schedule</code> line is trusted, not checked, so it is worth writing as carefully as the Verilog.</li>
+</ul>
+<h2 class="unnumbered" id="bibliography">References</h2>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-bsc" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">B-Lang-org, <span>“<span class="nocase">BSC: the Bluespec Compiler (source repository, release 2026.01)</span>.”</span> <a href="https://github.com/B-Lang-org/bsc" class="uri">https://github.com/B-Lang-org/bsc</a>, 2026.</div>
+</div>
+<div id="ref-demicheli1994" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">G. De Micheli, <em><span class="nocase">Synthesis and Optimization of Digital Circuits</span></em>. McGraw-Hill, 1994.</div>
+</div>
+</div>
+    </div>
+
+    <footer class="post-end">
+      <div class="page-tags post-tags"><a class="tag" href="../tags/scheduling.html">scheduling</a><a class="tag" href="../tags/bluespec.html">bluespec</a><a class="tag" href="../tags/bsc.html">bsc</a><a class="tag" href="../tags/bvi.html">bvi</a><a class="tag" href="../tags/hardware-synthesis.html">hardware-synthesis</a><a class="tag" href="../tags/high-level-synthesis.html">high-level-synthesis</a></div>
+      <aside class="related" aria-labelledby="related-title">
+        <h2 class="end-label" id="related-title">Related</h2>
+        <ul class="related-list">
+          <li><a href="../archive/architecture/noc-topology-dsl.html">Designing a topology DSL for NoC synthesis</a><span class="related-kind">Archives</span></li>
+          <li><a href="../archive/architecture/scheduling-algorithms.html">Scheduling Algorithms</a><span class="related-kind">Archives</span></li>
+        </ul>
+      </aside>
+      <nav class="pager" aria-label="More from Blogs">
+        <a class="pager-link pager-prev" href="../blog/ipxact-hero-villain.html" rel="prev"><span class="pager-label">← Older</span><span class="pager-title">IP-XACT: The Hero We Need, the Villain We Deserve?</span></a>
+        <a class="pager-link pager-next" href="../blog/left-shift-dsa.html" rel="next"><span class="pager-label">Newer →</span><span class="pager-title">A Pragmatic Left-Shift Methodology: Tools &amp; Techniques for Exploring and Building Domain-Specific SoCs</span></a>
+      </nav>
+    </footer>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../contact.html">contact</a>
+      <a href="../tags/index.html">tags</a>
+      <a href="../changelog.html">changelog</a>
+      <a href="../feed.rss">rss</a>
+      <a href="../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

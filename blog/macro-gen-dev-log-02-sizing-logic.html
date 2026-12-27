@@ -1,0 +1,601 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort · Joyen Benitto</title>
+  <meta name="description" content="macro_gen now sizes arbitrary combinational CMOS logic by logical effort, relative to the inverter characterized in part 1, and buffers outputs to log4(F) stages. Method with a fully worked example, calibration of the model constants, and a comparison against SPICE on eleven SKY130 benchmarks.">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort">
+  <meta property="og:description" content="macro_gen now sizes arbitrary combinational CMOS logic by logical effort, relative to the inverter characterized in part 1, and buffers outputs to log4(F) stages. Method with a fully worked example, calibration of the model constants, and a comparison against SPICE on eleven SKY130 benchmarks.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://joyenbenitto.com/blog/macro-gen-dev-log-02-sizing-logic.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/blog/macro-gen-dev-log-02-sizing-logic.html">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../feed.atom">
+  <link rel="preload" href="../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+  <meta name="giggle-root" content="../">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/search.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../blog/index.html" class="active" aria-current="page">Blogs</a></li>
+      <li><a href="../archive/index.html">Archives</a></li>
+      <li><a href="../research.html">Research</a></li>
+      <li><a href="../gallery.html">Gallery</a></li>
+      <li><a href="../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="reading-progress" aria-hidden="true"></div>
+
+<main class="page-main" id="main">
+  <article class="post-layout has-toc">
+    <header class="post-header">
+      <p class="post-kicker">
+        <a href="../blog/index.html">Blogs</a>
+        <span class="kicker-sep" aria-hidden="true">·</span><time datetime="2026-09-29">29 Sep 2026</time>
+        <span class="kicker-sep" aria-hidden="true">·</span><span>12 min read</span>
+        
+        
+      </p>
+      <h1 class="post-title">macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort</h1>
+      <p class="post-desc">macro_gen now sizes arbitrary combinational CMOS logic by logical effort, relative to the inverter characterized in part 1, and buffers outputs to log4(F) stages. Method with a fully worked example, calibration of the model constants, and a comparison against SPICE on eleven SKY130 benchmarks.</p>
+      
+    </header>
+
+    <nav class="toc" aria-label="Contents">
+      <details class="toc-details">
+        <summary class="toc-summary">Contents</summary>
+<ul>
+<li><a href="#problem" id="toc-problem">1. Problem</a></li>
+<li><a href="#model" id="toc-model">2. Model</a></li>
+<li><a href="#using-macro_gen" id="toc-using-macro_gen">3. Using macro_gen</a></li>
+<li><a href="#worked-example-iscas-85-c17" id="toc-worked-example-iscas-85-c17">4. Worked example: ISCAS-85 c17</a></li>
+<li><a href="#calibration" id="toc-calibration">5. Calibration</a></li>
+<li><a href="#validation-against-spice" id="toc-validation-against-spice">6. Validation against SPICE</a></li>
+<li><a href="#summary" id="toc-summary">7. Summary</a></li>
+<li><a href="#bibliography" id="toc-bibliography">References</a></li>
+</ul>
+      </details>
+    </nav>
+
+    <div class="prose post-body">
+<p><strong>Summary.</strong> We taught a computer to size transistors for combinational logic. Given a design in the <code>hw</code> and <code>comb</code> dialects of CIRCT <span class="citation" data-cites="circt lattner2021"><a href="#ref-circt" role="doc-biblioref">[1]</a>, <a href="#ref-lattner2021" role="doc-biblioref">[2]</a></span> and a PDK, <a href="https://github.com/JoyenBenitto/macro_gen">macro_gen</a> (v0.2.0) builds every gate as a static CMOS pull-up and pull-down network, sizes each transistor by the method of logical effort <span class="citation" data-cites="sutherland1999"><a href="#ref-sutherland1999" role="doc-biblioref">[3]</a></span> relative to the reference inverter characterized in <a href="macro-gen-dev-log-01-sizing-an-inverter.html">part 1</a>, and inserts inverters so each output path has the delay-optimal number of stages. We calibrated the model’s constants in ngspice <span class="citation" data-cites="ngspice"><a href="#ref-ngspice" role="doc-biblioref">[4]</a></span> and compared its delay estimates against SPICE on eleven benchmarks in SKY130 <span class="citation" data-cites="sky130"><a href="#ref-sky130" role="doc-biblioref">[5]</a></span>. For every buffered netlist the estimate is 5% to 24% below the measured delay. For unbuffered netlists the estimate is within 24% on eight of eleven designs and overestimates by 45% to 147% on the other three. In SPICE, buffering reduces the worst case delay by 1.3× to 3.8× on eight designs, leaves two unchanged, and makes one 11% slower. The worst case, an 8 input AND built as a linear chain, comes within 13% when the same function is built as a balanced tree, which is also 2.3× faster.</p>
+<h2 id="problem">1. Problem</h2>
+<p>Part 1 sized one inverter to a target switching threshold by simulation: an 11 point ngspice sweep, about 50 s per design point. Repeating that for every gate type does not scale. Logical effort avoids it: once one inverter is characterized, every other gate can be sized analytically relative to it. This entry applies that method automatically to arbitrary combinational netlists and measures how well it predicts delay.</p>
+<h2 id="model">2. Model</h2>
+<p>The delay of a logic stage, in units of a process constant <span class="math inline">\(\tau\)</span>, is</p>
+<p><span class="math display">\[
+d = f + p, \qquad f = g\,h, \qquad h = \frac{C_\text{out}}{C_\text{in}},
+\]</span></p>
+<p>where <span class="math inline">\(g\)</span> is the stage’s <em>logical effort</em> (its input capacitance relative to an inverter delivering the same current), <span class="math inline">\(h\)</span> its <em>electrical effort</em>, and <span class="math inline">\(p\)</span> its <em>parasitic delay</em>. Along a path of <span class="math inline">\(N\)</span> stages, the path effort is</p>
+<p><span class="math display">\[
+F = G\,B\,H, \qquad G = \prod_i g_i, \qquad B = \prod_i b_i, \qquad H = \frac{C_\text{load}}{C_{\text{in},1}},
+\]</span></p>
+<p>where <span class="math inline">\(b_i = (C_\text{on path} + C_\text{off path}) / C_\text{on path}\)</span> is the branching effort at stage <span class="math inline">\(i\)</span>. Delay is minimized when every stage carries the same effort, and the optimal number of stages is</p>
+<p><span class="math display">\[
+\hat f = F^{1/N}, \qquad \hat N = \operatorname{round}\left(\log_\rho F\right), \quad \rho \approx 4.
+\]</span></p>
+<p><strong>Transistor sizing.</strong> The reference inverter has <span class="math inline">\(W_n = 0.42\,\mu\text{m}\)</span> and <span class="math inline">\(W_p = 1.1269\,\mu\text{m}\)</span>, so <span class="math inline">\(\gamma = W_p / W_n\)</span>. Each gate is sized so its worst pull-up and pull-down paths conduct like the inverter’s: a transistor in a series stack of <span class="math inline">\(n\)</span> is <span class="math inline">\(n\)</span> times wider. With widths in units of the inverter’s NMOS, the logical effort of input <span class="math inline">\(i\)</span> is</p>
+<p><span class="math display">\[
+g_i = \frac{W_{n,i} + \gamma\,W_{p,i}}{1 + \gamma}.
+\]</span></p>
+<p><strong>Netlist sizing.</strong> Real netlists branch and reconverge, so instead of enumerating paths macro_gen gives every stage the same effort <span class="math inline">\(f\)</span>. In reverse topological order each stage gets drive <span class="math inline">\(s\)</span> and input capacitance</p>
+<p><span class="math display">\[
+s = \frac{C_\text{out}}{f}, \qquad C_{\text{in},i} = g_i\, s,
+\]</span></p>
+<p>where <span class="math inline">\(C_\text{out}\)</span> is the sum of the input capacitances it drives plus <span class="math inline">\(C_\text{load}\)</span> at an output port. The largest primary input capacitance falls monotonically as <span class="math inline">\(f\)</span> rises, so <span class="math inline">\(f\)</span> is found by bisection such that <span class="math inline">\(\max C_\text{in} = C_{\text{in},\max}\)</span>. On a single path this reproduces <span class="math inline">\(\hat f = F^{1/N}\)</span>.</p>
+<p><strong>Buffering.</strong> Each output whose path has fewer than <span class="math inline">\(\hat N\)</span> stages gets <span class="math inline">\(\hat N - N\)</span> inverters before its port, and the netlist is resized.</p>
+<h2 id="using-macro_gen">3. Using macro_gen</h2>
+<p>A run is described by one TOML file: the PDK, the reference inverter, the sizing targets and the design. The part that matters here is</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[sizing]</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="dt">cload_cinv</span> <span class="op">=</span> <span class="fl">64.0</span>  <span class="co"># load on each module output port, in C_inv</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="dt">cin_cinv</span> <span class="op">=</span> <span class="fl">1.0</span>     <span class="co"># largest capacitance any primary input may present</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="dt">stage_effort</span> <span class="op">=</span> <span class="fl">4.0</span> <span class="co"># rho, for buffering</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">[circt]</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="dt">mlir_path</span> <span class="op">=</span> <span class="st">&quot;c17.mlir&quot;</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="dt">top_module</span> <span class="op">=</span> <span class="st">&quot;c17&quot;</span></span></code></pre></div>
+<p>The design is plain CIRCT. c17 <span class="citation" data-cites="brglez1985"><a href="#ref-brglez1985" role="doc-biblioref">[6]</a></span> has six NAND gates; since <code>comb</code> has no NAND, each is an AND followed by a NOT, written as <code>comb.xor</code> with a constant <code>true</code>:</p>
+<pre class="mlir"><code>hw.module @c17(in %N1: i1, in %N2: i1, in %N3: i1, in %N6: i1, in %N7: i1,
+               out N22: i1, out N23: i1) {
+  %true = hw.constant true
+  %a10 = comb.and %N1, %N3 : i1
+  %N10 = comb.xor %a10, %true : i1
+  ...
+  hw.output %N22, %N23 : i1, i1
+}</code></pre>
+<div class="sourceCode" id="cb3"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">macro_gen</span> <span class="at">--config</span> benchmarks/c17/c17.toml <span class="at">--emit-verilog</span> <span class="at">--add-buffer</span></span></code></pre></div>
+<p>The run log shows every sizing decision, so any number in the netlist can be traced by hand. For each cell, in signal order: its logical effort and parasitic delay, the capacitance on each input and on its output, its drive, and the resulting transistor widths (<code>*</code> marks a width clamped up to the process minimum):</p>
+<pre class="text wide"><code>Sized cells (unbuffered): every stage at f = C_out / s = 14.385, C_in(pin) = g x s
+  cell    | master      | g (per input) | p (tau) | C_in (C_inv)  | C_out (C_inv) | C_out (fF) | drive s (x inv) | NMOS W (um) | PMOS W (um)
+  --------+-------------+---------------+---------+---------------+---------------+------------+-----------------+-------------+------------
+  and2_2  | nand2_x0p10 | 1.272 / 1.272 | 2.000   | 0.133 / 0.133 | 1.500         | 2.23       | 0.104           | 0.42*x2     | 0.42*x2
+  and2_6  | nand2_x0p39 | 1.272 / 1.272 | 2.000   | 0.500 / 0.500 | 5.657         | 8.43       | 0.393           | 0.42*x2     | 0.44x2
+  and2_4  | nand2_x0p79 | 1.272 / 1.272 | 2.000   | 1.000 / 1.000 | 11.314        | 16.85      | 0.786           | 0.66x2      | 0.89x2
+  and2_10 | nand2_x4p45 | 1.272 / 1.272 | 2.000   | 5.657 / 5.657 | 64.000        | 95.34      | 4.449           | 3.74x2      | 5.01x2
+  and2_0  | nand2_x0p39 | 1.272 / 1.272 | 2.000   | 0.500 / 0.500 | 5.657         | 8.43       | 0.393           | 0.42*x2     | 0.44x2
+  and2_8  | nand2_x4p45 | 1.272 / 1.272 | 2.000   | 5.657 / 5.657 | 64.000        | 95.34      | 4.449           | 3.74x2      | 5.01x2</code></pre>
+<p>For each output, the critical path and every term of the path effort:</p>
+<pre class="text wide"><code>Output paths (unbuffered): F = G x B x H, f = F^(1/N), N_opt = log_4 F, delay = N f + P
+  output | critical path                        | N | G     | B     | H      | F         | f      | N_opt | added inv | P (tau) | delay (tau)
+  -------+--------------------------------------+---+-------+-------+--------+-----------+--------+-------+-----------+---------+------------
+  N22    | N6 &gt; and2_2 &gt; and2_4 &gt; and2_8 &gt; N22  | 3 | 2.056 | 3.000 | 482.72 | 2976.9555 | 14.385 | 5.77  | 3         | 6.00    | 49.16
+  N23    | N6 &gt; and2_2 &gt; and2_6 &gt; and2_10 &gt; N23 | 3 | 2.056 | 3.000 | 482.72 | 2976.9555 | 14.385 | 5.77  | 3         | 6.00    | 49.16</code></pre>
+<p>The same tables are printed again after buffering, followed by a summary:</p>
+<pre class="text wide"><code>Summary: c17
+  metric            | unbuffered | buffered
+  ------------------+------------+---------
+  stage effort f    | 14.386     | 2.982
+  cells             | 6          | 12
+  transistors       | 24         | 36
+  worst delay (tau) | 49.16      | 26.89
+  worst delay (FO4) | 9.83       | 5.38</code></pre>
+<p>The capacitances in fF use the tool’s own estimate of <span class="math inline">\(C_\text{inv}\)</span> (1.49 fF, from the gate capacitance at one bias point); Section 5 shows the effective value is 1.93 fF.</p>
+<p><strong>Verilog.</strong> With <code>--emit-verilog</code> the sized, buffered design is written as a structural netlist: cell instances and wires only, no <code>assign</code> and no behavioural code, so it can go straight to physical design. Each cell master is named for its stage and drive, <code>nand2_x0p81</code> is a NAND2 at drive 0.81, and the same names are used in the SPICE netlist so the two line up for LVS. The buffering is visible at the end: three inverters of growing size, 2.41, 7.20 and 21.46, in front of each output, and a header comment records that both outputs are now inverted.</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode verilog"><code class="sourceCode verilog"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">// c17: logical-effort sized structural netlist</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">// generated by macro_gen 0.2.0 (864ae133bc) on 2026-09-29 17:02:59 UTC</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co">// macro_gen.inverted.N22 = true</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a><span class="co">// macro_gen.inverted.N23 = true</span></span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="kw">module</span> c17 <span class="op">(</span>N1<span class="op">,</span> N2<span class="op">,</span> N3<span class="op">,</span> N6<span class="op">,</span> N7<span class="op">,</span> N22<span class="op">,</span> N23<span class="op">);</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span> N1<span class="op">;</span></span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span> N2<span class="op">;</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span> N3<span class="op">;</span></span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span> N6<span class="op">;</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>  <span class="dt">input</span> N7<span class="op">;</span></span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>  <span class="dt">output</span> N22<span class="op">;</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>  <span class="dt">output</span> N23<span class="op">;</span></span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N22_buf0_y<span class="op">;</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N22_buf1_y<span class="op">;</span></span>
+<span id="cb7-15"><a href="#cb7-15" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N22_pre<span class="op">;</span></span>
+<span id="cb7-16"><a href="#cb7-16" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N23_buf0_y<span class="op">;</span></span>
+<span id="cb7-17"><a href="#cb7-17" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N23_buf1_y<span class="op">;</span></span>
+<span id="cb7-18"><a href="#cb7-18" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> N23_pre<span class="op">;</span></span>
+<span id="cb7-19"><a href="#cb7-19" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> net_1<span class="op">;</span></span>
+<span id="cb7-20"><a href="#cb7-20" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> net_3<span class="op">;</span></span>
+<span id="cb7-21"><a href="#cb7-21" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> net_5<span class="op">;</span></span>
+<span id="cb7-22"><a href="#cb7-22" aria-hidden="true" tabindex="-1"></a>  <span class="dt">wire</span> net_7<span class="op">;</span></span>
+<span id="cb7-23"><a href="#cb7-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb7-24"><a href="#cb7-24" aria-hidden="true" tabindex="-1"></a>  nand2_x0p35 and2_0 <span class="op">(</span>.in0<span class="op">(</span>N1<span class="op">),</span> .in1<span class="op">(</span>N3<span class="op">),</span> .y<span class="op">(</span>net_1<span class="op">));</span></span>
+<span id="cb7-25"><a href="#cb7-25" aria-hidden="true" tabindex="-1"></a>  nand2_x0p44 and2_2 <span class="op">(</span>.in0<span class="op">(</span>N3<span class="op">),</span> .in1<span class="op">(</span>N6<span class="op">),</span> .y<span class="op">(</span>net_3<span class="op">));</span></span>
+<span id="cb7-26"><a href="#cb7-26" aria-hidden="true" tabindex="-1"></a>  nand2_x0p69 and2_4 <span class="op">(</span>.in0<span class="op">(</span>N2<span class="op">),</span> .in1<span class="op">(</span>net_3<span class="op">),</span> .y<span class="op">(</span>net_5<span class="op">));</span></span>
+<span id="cb7-27"><a href="#cb7-27" aria-hidden="true" tabindex="-1"></a>  nand2_x0p35 and2_6 <span class="op">(</span>.in0<span class="op">(</span>net_3<span class="op">),</span> .in1<span class="op">(</span>N7<span class="op">),</span> .y<span class="op">(</span>net_7<span class="op">));</span></span>
+<span id="cb7-28"><a href="#cb7-28" aria-hidden="true" tabindex="-1"></a>  nand2_x0p81 and2_8 <span class="op">(</span>.in0<span class="op">(</span>net_1<span class="op">),</span> .in1<span class="op">(</span>net_5<span class="op">),</span> .y<span class="op">(</span>N22_pre<span class="op">));</span></span>
+<span id="cb7-29"><a href="#cb7-29" aria-hidden="true" tabindex="-1"></a>  nand2_x0p81 and2_10 <span class="op">(</span>.in0<span class="op">(</span>net_5<span class="op">),</span> .in1<span class="op">(</span>net_7<span class="op">),</span> .y<span class="op">(</span>N23_pre<span class="op">));</span></span>
+<span id="cb7-30"><a href="#cb7-30" aria-hidden="true" tabindex="-1"></a>  inv_x2p41 N22_buf0 <span class="op">(</span>.in0<span class="op">(</span>N22_pre<span class="op">),</span> .y<span class="op">(</span>N22_buf0_y<span class="op">));</span></span>
+<span id="cb7-31"><a href="#cb7-31" aria-hidden="true" tabindex="-1"></a>  inv_x7p20 N22_buf1 <span class="op">(</span>.in0<span class="op">(</span>N22_buf0_y<span class="op">),</span> .y<span class="op">(</span>N22_buf1_y<span class="op">));</span></span>
+<span id="cb7-32"><a href="#cb7-32" aria-hidden="true" tabindex="-1"></a>  inv_x21p46 N22_buf2 <span class="op">(</span>.in0<span class="op">(</span>N22_buf1_y<span class="op">),</span> .y<span class="op">(</span>N22<span class="op">));</span></span>
+<span id="cb7-33"><a href="#cb7-33" aria-hidden="true" tabindex="-1"></a>  inv_x2p41 N23_buf0 <span class="op">(</span>.in0<span class="op">(</span>N23_pre<span class="op">),</span> .y<span class="op">(</span>N23_buf0_y<span class="op">));</span></span>
+<span id="cb7-34"><a href="#cb7-34" aria-hidden="true" tabindex="-1"></a>  inv_x7p20 N23_buf1 <span class="op">(</span>.in0<span class="op">(</span>N23_buf0_y<span class="op">),</span> .y<span class="op">(</span>N23_buf1_y<span class="op">));</span></span>
+<span id="cb7-35"><a href="#cb7-35" aria-hidden="true" tabindex="-1"></a>  inv_x21p46 N23_buf2 <span class="op">(</span>.in0<span class="op">(</span>N23_buf1_y<span class="op">),</span> .y<span class="op">(</span>N23<span class="op">));</span></span>
+<span id="cb7-36"><a href="#cb7-36" aria-hidden="true" tabindex="-1"></a><span class="kw">endmodule</span></span></code></pre></div>
+<p><strong>SPICE.</strong> Every master becomes a transistor-level subcircuit. The NAND2 above at drive 0.81 has two series NMOS at <span class="math inline">\(2 \times 0.81 \times 0.42 = 0.68\,\mu\text{m}\)</span> and two parallel PMOS at <span class="math inline">\(0.81 \times 1.1269 = 0.91\,\mu\text{m}\)</span>:</p>
+<pre class="spice"><code>.subckt nand2_x0p81 in0 in1 y VDD GND
+XMN0 y in0 nn0 GND sky130_fd_pr__nfet_01v8 L=0.1500 W=0.6804 nf=1 mult=1
+XMN1 nn0 in1 GND GND sky130_fd_pr__nfet_01v8 L=0.1500 W=0.6804 nf=1 mult=1
+XMP0 y in0 VDD VDD sky130_fd_pr__pfet_01v8 L=0.1500 W=0.9128 nf=1 mult=1
+XMP1 y in1 VDD VDD sky130_fd_pr__pfet_01v8 L=0.1500 W=0.9128 nf=1 mult=1
+.ends nand2_x0p81</code></pre>
+<p><strong>Report.</strong> <code>reports/c17.toml</code> carries the same results in machine-readable form, with units in every key, for scripts and design space exploration loops:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode toml"><code class="sourceCode toml"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="kw">[unbuffered]</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="dt">stage_effort</span> <span class="op">=</span> <span class="fl">14.3855</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="dt">cells</span> <span class="op">=</span> <span class="dv">6</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="dt">transistors</span> <span class="op">=</span> <span class="dv">24</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="dt">delay_tau</span> <span class="op">=</span> <span class="fl">49.1564</span></span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="dt">delay_fo4</span> <span class="op">=</span> <span class="fl">9.8313</span></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="kw">[buffered]</span></span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="dt">stage_effort</span> <span class="op">=</span> <span class="fl">2.9821</span></span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="dt">cells</span> <span class="op">=</span> <span class="dv">12</span></span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a><span class="dt">transistors</span> <span class="op">=</span> <span class="dv">36</span></span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a><span class="dt">delay_tau</span> <span class="op">=</span> <span class="fl">26.8924</span></span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="dt">delay_fo4</span> <span class="op">=</span> <span class="fl">5.3785</span></span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a><span class="kw">[[outputs]]</span></span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a><span class="dt">name</span> <span class="op">=</span> <span class="st">&quot;N22&quot;</span></span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a><span class="dt">logic_stages</span> <span class="op">=</span> <span class="dv">3</span></span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="dt">path_effort</span> <span class="op">=</span> <span class="fl">2976.9556</span></span>
+<span id="cb9-19"><a href="#cb9-19" aria-hidden="true" tabindex="-1"></a><span class="dt">added_inverters</span> <span class="op">=</span> <span class="dv">3</span></span>
+<span id="cb9-20"><a href="#cb9-20" aria-hidden="true" tabindex="-1"></a><span class="dt">delay_tau</span> <span class="op">=</span> <span class="fl">49.1564</span></span>
+<span id="cb9-21"><a href="#cb9-21" aria-hidden="true" tabindex="-1"></a><span class="dt">buffered_delay_tau</span> <span class="op">=</span> <span class="fl">26.8924</span></span></code></pre></div>
+<h2 id="worked-example-iscas-85-c17">4. Worked example: ISCAS-85 c17</h2>
+<p>The steps below reproduce the tables in Section 3 by hand. c17 <span class="citation" data-cites="brglez1985"><a href="#ref-brglez1985" role="doc-biblioref">[6]</a></span> is six NAND2 gates. Take its worst path, <span class="math inline">\(N_6 \rightarrow \text{NAND}_\text{a} \rightarrow \text{NAND}_\text{b} \rightarrow \text{NAND}_\text{c} \rightarrow N_{22}\)</span> (cells <code>and2_2</code>, <code>and2_4</code> and <code>and2_8</code>), with <span class="math inline">\(C_\text{load} = 64\,C_\text{inv}\)</span> and <span class="math inline">\(C_{\text{in},\max} = 1\,C_\text{inv}\)</span>.</p>
+<p><strong>Step 1: process ratio.</strong> <span class="math display">\[\gamma = \frac{1.1269}{0.42} = 2.683\]</span></p>
+<p><strong>Step 2: logical effort of a NAND2.</strong> Its two NMOS are in series (width 2 each) and its two PMOS in parallel (width 1 each, scaled by <span class="math inline">\(\gamma\)</span>): <span class="math display">\[g_\text{NAND2} = \frac{2 + \gamma}{1 + \gamma} = \frac{4.683}{3.683} = 1.272\]</span></p>
+<p><strong>Step 3: path logical effort.</strong> <span class="math display">\[G = g_\text{NAND2}^3 = 1.272^3 = 2.056\]</span></p>
+<p><strong>Step 4: branching effort.</strong> From the sized netlist, <span class="math inline">\(\text{NAND}_\text{a}\)</span>’s output drives <span class="math inline">\(\text{NAND}_\text{b}\)</span> (1.000 <span class="math inline">\(C_\text{inv}\)</span>) and another NAND off the path (0.500), and <span class="math inline">\(\text{NAND}_\text{b}\)</span>’s output drives <span class="math inline">\(\text{NAND}_\text{c}\)</span> and a second NAND of equal size (5.657 each): <span class="math display">\[B = \frac{1.000 + 0.500}{1.000} \cdot \frac{5.657 + 5.657}{5.657} = 1.5 \times 2 = 3.0\]</span></p>
+<p><strong>Step 5: electrical effort.</strong> The path enters <span class="math inline">\(\text{NAND}_\text{a}\)</span>, whose input presents 0.1326 <span class="math inline">\(C_\text{inv}\)</span>: <span class="math display">\[H = \frac{64}{0.1326} = 482.7\]</span></p>
+<p><strong>Step 6: path effort and stage effort.</strong> <span class="math display">\[F = G\,B\,H = 2.056 \times 3.0 \times 482.7 = 2977, \qquad \hat f = 2977^{1/3} = 14.39\]</span></p>
+<p><strong>Step 7: size the last stage.</strong> <span class="math inline">\(\text{NAND}_\text{c}\)</span> drives the load directly: <span class="math display">\[s = \frac{64}{14.39} = 4.449\]</span> <span class="math display">\[W_n = 2 \times 4.449 \times 0.42 = 3.74\,\mu\text{m}, \qquad W_p = 1 \times 4.449 \times 1.1269 = 5.01\,\mu\text{m}\]</span></p>
+<p><strong>Step 8: delay.</strong> A NAND2’s parasitic delay is <span class="math inline">\(p = 2\)</span> in this model, so <span class="math display">\[d = N(\hat f + p) = 3\,(14.39 + 2) = 49.2\,\tau\]</span></p>
+<p><strong>Step 9: buffering.</strong> <span class="math display">\[\hat N = \operatorname{round}(\log_4 2977) = \operatorname{round}(5.77) = 6\]</span> Three inverters are added (<span class="math inline">\(p_\text{inv} = 1\)</span> in the model). After resizing, every stage runs at <span class="math inline">\(f = 2.98\)</span>: <span class="math display">\[d = 3\,(2.98 + 2) + 3\,(2.98 + 1) = 26.9\,\tau\]</span></p>
+<p><strong>Step 10: compare with SPICE.</strong> With <span class="math inline">\(\tau = 9.67\,\text{ps}\)</span> from Section 5, the unbuffered estimate is <span class="math inline">\(49.2 \times 9.67 = 475\,\text{ps}\)</span> against <span class="math inline">\(410.5\,\text{ps}\)</span> measured (+16%), and the buffered estimate is <span class="math inline">\(26.9 \times 9.67 = 260\,\text{ps}\)</span> against <span class="math inline">\(314.9\,\text{ps}\)</span> measured (−17%).</p>
+<h2 id="calibration">5. Calibration</h2>
+<p><span class="math inline">\(\tau\)</span>, <span class="math inline">\(p_\text{inv}\)</span> and the physical size of <span class="math inline">\(C_\text{inv}\)</span> were measured, not assumed. The reference inverter drove <span class="math inline">\(h\)</span> copies of itself, from an input edge shaped by a fanout of four driver, and the average of the rising and falling delays was recorded:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<thead>
+<tr>
+<th>Fanout</th>
+<th style="text-align: right;">1</th>
+<th style="text-align: right;">2</th>
+<th style="text-align: right;">4</th>
+<th style="text-align: right;">8</th>
+<th style="text-align: right;">16</th>
+<th style="text-align: right;">32</th>
+<th style="text-align: right;">64</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delay (ps)</td>
+<td style="text-align: right;">37.5</td>
+<td style="text-align: right;">51.0</td>
+<td style="text-align: right;">72.9</td>
+<td style="text-align: right;">111.9</td>
+<td style="text-align: right;">188.4</td>
+<td style="text-align: right;">342.2</td>
+<td style="text-align: right;">653.3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A least squares fit of <span class="math inline">\(d(h) = \tau\,(p_\text{inv} + h)\)</span> over <span class="math inline">\(h \ge 4\)</span> (smaller fanouts are distorted by the input edge) gives</p>
+<p><span class="math display">\[
+\tau = 9.67\,\text{ps}, \qquad p_\text{inv} = 3.51, \qquad d_\text{FO4} = 72.9\,\text{ps}.
+\]</span></p>
+<p>A capacitor matching the <span class="math inline">\(h = 64\)</span> delay is 123.4 fF, so the effective input capacitance is <span class="math inline">\(C_\text{inv} = 1.93\,\text{fF}\)</span> and the 64 <span class="math inline">\(C_\text{inv}\)</span> load is 123.4 fF.</p>
+<p>Two earlier shortcuts were wrong. Taking <span class="math inline">\(\tau = d_\text{FO4}/5\)</span> assumes <span class="math inline">\(p_\text{inv} = 1\)</span> and gives 14.6 ps, 50% too high. Estimating <span class="math inline">\(C_\text{inv}\)</span> from the gate capacitance at a single DC bias point gave 1.49 fF, 23% too low, likely because it misses the Miller contribution of the gate to drain overlap while the inverter switches.</p>
+<h2 id="validation-against-spice">6. Validation against SPICE</h2>
+<p>Each benchmark was sized with and without buffering, and every netlist was simulated in ngspice with the SKY130 <code>tt</code> models at 1.8 V. Each output drove 123.4 fF. Every input that can change an output was toggled with a 20 ps edge, with the other inputs held at every combination that lets the change through (found by evaluating the design’s logic). For each (input, side inputs, output) the delay is the average of the rising and falling 50% to 50% delays; the worst of these is the measured delay. The estimate is the model’s delay in <span class="math inline">\(\tau\)</span> times 9.67 ps.</p>
+<p>Structure of the sized netlists:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th style="text-align: right;">Logic stages</th>
+<th style="text-align: right;"><span class="math inline">\(F\)</span> (worst path)</th>
+<th style="text-align: right;">Inverters added</th>
+<th style="text-align: right;">Transistors</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>inv</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2 → 6</td>
+</tr>
+<tr>
+<td>nand2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">81.4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4 → 8</td>
+</tr>
+<tr>
+<td>aoi21</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">6 → 12</td>
+</tr>
+<tr>
+<td>oai22</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">8 → 14</td>
+</tr>
+<tr>
+<td>and_or_chain</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">128</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">8 → 12</td>
+</tr>
+<tr>
+<td>maj3</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">442.5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">14 → 18</td>
+</tr>
+<tr>
+<td>c17</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2977</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">24 → 36</td>
+</tr>
+<tr>
+<td>dec2to4</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">2316</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">28 → 50</td>
+</tr>
+<tr>
+<td>mux2</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">655</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">20 → 20</td>
+</tr>
+<tr>
+<td>and8</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;"><span class="math inline">\(2.4 \times 10^{13}\)</span></td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">42 → 58</td>
+</tr>
+<tr>
+<td>and8_tree</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">131.6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">42 → 42</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Worst case delay, estimated and measured (ps). Error is (estimate − SPICE) / SPICE; speedup is the measured unbuffered delay over the measured buffered delay.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+<col style="width: 12%" />
+</colgroup>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th style="text-align: right;">Unbuffered est.</th>
+<th style="text-align: right;">SPICE</th>
+<th style="text-align: right;">Error</th>
+<th style="text-align: right;">Buffered est.</th>
+<th style="text-align: right;">SPICE</th>
+<th style="text-align: right;">Error</th>
+<th style="text-align: right;">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>inv</td>
+<td style="text-align: right;">628.4</td>
+<td style="text-align: right;">596.5</td>
+<td style="text-align: right;">+5%</td>
+<td style="text-align: right;">145.0</td>
+<td style="text-align: right;">177.1</td>
+<td style="text-align: right;">−18%</td>
+<td style="text-align: right;">3.37×</td>
+</tr>
+<tr>
+<td>nand2</td>
+<td style="text-align: right;">806.1</td>
+<td style="text-align: right;">659.6</td>
+<td style="text-align: right;">+22%</td>
+<td style="text-align: right;">164.4</td>
+<td style="text-align: right;">193.8</td>
+<td style="text-align: right;">−15%</td>
+<td style="text-align: right;">3.40×</td>
+</tr>
+<tr>
+<td>aoi21</td>
+<td style="text-align: right;">1273.6</td>
+<td style="text-align: right;">879.9</td>
+<td style="text-align: right;">+45%</td>
+<td style="text-align: right;">195.1</td>
+<td style="text-align: right;">229.1</td>
+<td style="text-align: right;">−15%</td>
+<td style="text-align: right;">3.84×</td>
+</tr>
+<tr>
+<td>oai22</td>
+<td style="text-align: right;">1276.2</td>
+<td style="text-align: right;">847.2</td>
+<td style="text-align: right;">+51%</td>
+<td style="text-align: right;">197.8</td>
+<td style="text-align: right;">259.8</td>
+<td style="text-align: right;">−24%</td>
+<td style="text-align: right;">3.26×</td>
+</tr>
+<tr>
+<td>and_or_chain</td>
+<td style="text-align: right;">264.5</td>
+<td style="text-align: right;">299.5</td>
+<td style="text-align: right;">−12%</td>
+<td style="text-align: right;">195.1</td>
+<td style="text-align: right;">229.1</td>
+<td style="text-align: right;">−15%</td>
+<td style="text-align: right;">1.31×</td>
+</tr>
+<tr>
+<td>maj3</td>
+<td style="text-align: right;">488.5</td>
+<td style="text-align: right;">469.6</td>
+<td style="text-align: right;">+4%</td>
+<td style="text-align: right;">278.5</td>
+<td style="text-align: right;">321.0</td>
+<td style="text-align: right;">−13%</td>
+<td style="text-align: right;">1.46×</td>
+</tr>
+<tr>
+<td>c17</td>
+<td style="text-align: right;">475.3</td>
+<td style="text-align: right;">410.5</td>
+<td style="text-align: right;">+16%</td>
+<td style="text-align: right;">260.0</td>
+<td style="text-align: right;">314.9</td>
+<td style="text-align: right;">−17%</td>
+<td style="text-align: right;">1.30×</td>
+</tr>
+<tr>
+<td>dec2to4</td>
+<td style="text-align: right;">422.4</td>
+<td style="text-align: right;">346.9</td>
+<td style="text-align: right;">+22%</td>
+<td style="text-align: right;">260.0</td>
+<td style="text-align: right;">276.4</td>
+<td style="text-align: right;">−6%</td>
+<td style="text-align: right;">1.26×</td>
+</tr>
+<tr>
+<td>mux2</td>
+<td style="text-align: right;">244.5</td>
+<td style="text-align: right;">262.6</td>
+<td style="text-align: right;">−7%</td>
+<td style="text-align: right;">244.5</td>
+<td style="text-align: right;">262.6</td>
+<td style="text-align: right;">−7%</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>and8</td>
+<td style="text-align: right;">1424.1</td>
+<td style="text-align: right;">576.7</td>
+<td style="text-align: right;">+147%</td>
+<td style="text-align: right;">610.6</td>
+<td style="text-align: right;">639.9</td>
+<td style="text-align: right;">−5%</td>
+<td style="text-align: right;">0.90×</td>
+</tr>
+<tr>
+<td>and8_tree</td>
+<td style="text-align: right;">217.8</td>
+<td style="text-align: right;">249.2</td>
+<td style="text-align: right;">−13%</td>
+<td style="text-align: right;">217.8</td>
+<td style="text-align: right;">249.2</td>
+<td style="text-align: right;">−13%</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The errors fall into three groups. The causes below are likely, not established.</p>
+<p><strong>Buffered netlists are 5% to 24% slower than predicted.</strong> At <span class="math inline">\(f \approx 3\)</span> parasitic delay is a large share of each stage, and the model uses <span class="math inline">\(p_\text{inv} = 1\)</span> while the calibration measures 3.51. Substituting 3.51 does not fix it, though: it overcorrects (for inv, <span class="math inline">\(3(4 + 3.51) = 22.5\,\tau =
+218\,ps\)</span> against 177 ps), because the fitted intercept also absorbs input slope effects that are smaller behind a fast, sized driver.</p>
+<p><strong>Single high-effort stages with series stacks are overestimated.</strong> The inverter, on which <span class="math inline">\(\tau\)</span> is calibrated, is within 5%. NAND2, AOI21 and OAI22 are 22% to 51% faster than predicted. The model assumes a stack of <span class="math inline">\(n\)</span> transistors is <span class="math inline">\(n\)</span> times weaker, but in a short-channel process velocity saturation makes series stacks less than proportionally slower <span class="citation" data-cites="weste2010"><a href="#ref-weste2010" role="doc-biblioref">[7]</a></span>, so the textbook <span class="math inline">\(g\)</span> is pessimistic for these gates.</p>
+<p><strong>and8 exposes a flaw in the sizing formulation.</strong> The importer turns the 8 input AND into a linear chain, so input <span class="math inline">\(a\)</span> passes through 14 stages and input <span class="math inline">\(h\)</span> through 2. The heaviest input is <span class="math inline">\(h\)</span>, next to the load, so the bisection sets <span class="math inline">\(f\)</span> from its two stage path: <span class="math inline">\(F = 1.272 \times 64 = 81.4\)</span> and <span class="math inline">\(f = \sqrt{81.4} = 9.02\)</span>. Applied to the long path, the same <span class="math inline">\(f\)</span> shrinks every earlier gate by a factor of 9: from the output the drives are 7.1, 0.79, 0.11, 0.012, 0.002, and effectively zero for the first eight stages. Those gates are clamped up to the minimum width, where each drives a gate of its own size, so in silicon they are fast fanout of one stages rather than stages of effort 9. The model still charges <span class="math inline">\(14 \times 9.02 + P = 147\,\tau\)</span>, and the estimate is 147% high. The reported <span class="math inline">\(F = f^{14} = 2.4 \times 10^{13}\)</span> is not a physical path effort, since the path’s input capacitance is effectively zero, and buffering built on it adds eight inverters that only add delay: 11% slower in SPICE. A single stage effort chosen from the input capacitance limit works when all paths have similar depth; it fails on unbalanced logic.</p>
+<p>The benchmark <code>and8_tree</code> tests this directly. It is the same function built as a balanced tree, <span class="math inline">\(((a b)(c d))((e f)(g h))\)</span>, so every input is 6 stages deep. The path effort is <span class="math inline">\(F = 1.272^3 \times 64 = 131.6\)</span>, every stage runs at <span class="math inline">\(f = 131.6^{1/6} = 2.26\)</span>, no gate is undersized, and no buffering is needed since <span class="math inline">\(\log_4 131.6 = 3.5 &lt; 6\)</span>. The estimate falls to within 13% of SPICE, inside the band of the other benchmarks, and the measured delay is 249 ps against the chain’s best of 577 ps: 2.3× faster with the same 42 transistors. The error in and8 comes from the structure of the netlist, not from the gates in it.</p>
+<p>The full check, 22 macro_gen runs and 22 SPICE decks, takes about 3 minutes. Each macro_gen run spends about 50 s characterizing the inverter and under 1 s on import, mapping, sizing, buffering and output.</p>
+<div class="download-card">
+<div class="download-card__label">
+Reproduction bundle
+</div>
+<a class="download-card__link" href="../assets/downloads/macro-gen-dev-log-02-benchmarks.tar.gz" download><span class="download-card__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/></svg></span>macro-gen-dev-log-02-benchmarks.tar.gz</a>
+<div class="download-card__hint">
+11 benchmark designs (CIRCT MLIR + config each), the benchmark runner, the SPICE check script and its results, and a README with exact repro steps · 10.5 KB
+</div>
+</div>
+<h2 id="summary">7. Summary</h2>
+<p>macro_gen now takes combinational logic in CIRCT, builds every gate as a static CMOS pull-up and pull-down network, sizes it by logical effort relative to one characterized inverter, and buffers each output to <span class="math inline">\(\operatorname{round}(\log_4 F)\)</span> stages. It writes a transistor-level SPICE netlist, a structural Verilog netlist ready for physical design, and a report, and it logs every sizing step so each width and delay can be checked by hand. Once the inverter is characterized, sizing a design takes under a second.</p>
+<p>Checked against SPICE on eleven SKY130 benchmarks, after calibrating <span class="math inline">\(\tau = 9.67\,\text{ps}\)</span>, <span class="math inline">\(p_\text{inv} = 3.51\)</span> and <span class="math inline">\(C_\text{inv} = 1.93\,\text{fF}\)</span> from simulation, the estimates fall 5% to 24% below the measured delay for every buffered netlist and within 24% for eight of eleven unbuffered ones. Buffering cuts the measured delay by up to 3.8×. Three lessons came out of the comparison: the textbook <span class="math inline">\(p_\text{inv} = 1\)</span> and the FO4/5 rule do not hold in this process; the textbook <span class="math inline">\(g\)</span> is pessimistic for series stacks; and a single stage effort for the whole netlist fails on unbalanced logic, as the 8 input AND shows, while the same function as a balanced tree lands within 13% and runs 2.3× faster. Feeding the calibrated constants back into the sizer, sizing along the critical path, and technology mapping are the next steps.</p>
+<h2 class="unnumbered" id="bibliography">References</h2>
+<div id="refs" class="references csl-bib-body" data-entry-spacing="0" role="list">
+<div id="ref-circt" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[1] </div><div class="csl-right-inline">The CIRCT Authors, <span>“<span>CIRCT</span>: Circuit <span>IR</span> compilers and tools.”</span> 2026. Accessed: Sep. 29, 2026. [Online]. Available: <a href="https://circt.llvm.org">https://circt.llvm.org</a></div>
+</div>
+<div id="ref-lattner2021" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[2] </div><div class="csl-right-inline">C. Lattner <em>et al.</em>, <span>“<span>MLIR</span>: Scaling compiler infrastructure for domain specific computation,”</span> in <em>2021 IEEE/ACM international symposium on code generation and optimization (CGO)</em>, 2021, pp. 2–14. doi: <a href="https://doi.org/10.1109/CGO51591.2021.9370308">10.1109/CGO51591.2021.9370308</a>.</div>
+</div>
+<div id="ref-sutherland1999" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[3] </div><div class="csl-right-inline">I. Sutherland, B. Sproull, and D. Harris, <em>Logical effort: Designing fast <span>CMOS</span> circuits</em>. San Francisco, CA: Morgan Kaufmann, 1999.</div>
+</div>
+<div id="ref-ngspice" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[4] </div><div class="csl-right-inline">The ngspice project, <span>“Ngspice: Open source mixed-signal circuit simulator.”</span> 2026. Accessed: Sep. 29, 2026. [Online]. Available: <a href="https://ngspice.sourceforge.io">https://ngspice.sourceforge.io</a></div>
+</div>
+<div id="ref-sky130" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[5] </div><div class="csl-right-inline">SkyWater Technology Foundry and Google, <span>“<span>SkyWater</span> <span>SKY130</span> open source process design kit.”</span> 2020. Accessed: Sep. 29, 2026. [Online]. Available: <a href="https://github.com/google/skywater-pdk">https://github.com/google/skywater-pdk</a></div>
+</div>
+<div id="ref-brglez1985" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[6] </div><div class="csl-right-inline">F. Brglez and H. Fujiwara, <span>“A neutral netlist of 10 combinational benchmark circuits and a target translator in <span>Fortran</span>,”</span> in <em>Proceedings of the IEEE international symposium on circuits and systems (ISCAS)</em>, 1985, pp. 695–698.</div>
+</div>
+<div id="ref-weste2010" class="csl-entry" role="listitem">
+<div class="csl-left-margin">[7] </div><div class="csl-right-inline">N. H. E. Weste and D. M. Harris, <em><span>CMOS</span> <span>VLSI</span> design: A circuits and systems perspective</em>, 4th ed. Boston, MA: Addison-Wesley, 2010.</div>
+</div>
+</div>
+    </div>
+
+    <footer class="post-end">
+      <div class="page-tags post-tags"><a class="tag" href="../tags/macro-gen.html">macro-gen</a><a class="tag" href="../tags/developer-log.html">developer-log</a><a class="tag" href="../tags/ic-design.html">ic-design</a><a class="tag" href="../tags/logical-effort.html">logical-effort</a><a class="tag" href="../tags/circt.html">circt</a><a class="tag" href="../tags/mlir.html">mlir</a><a class="tag" href="../tags/rust.html">rust</a><a class="tag" href="../tags/ngspice.html">ngspice</a><a class="tag" href="../tags/skywater-130.html">skywater-130</a></div>
+      <aside class="related" aria-labelledby="related-title">
+        <h2 class="end-label" id="related-title">Related</h2>
+        <ul class="related-list">
+          <li><a href="../blog/macro-gen-dev-log-01-sizing-an-inverter.html">macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly</a><span class="related-kind">Blogs</span></li>
+        </ul>
+      </aside>
+      <nav class="pager" aria-label="More from Blogs">
+        <a class="pager-link pager-prev" href="../blog/macro-gen-dev-log-01-sizing-an-inverter.html" rel="prev"><span class="pager-label">← Older</span><span class="pager-title">macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly</span></a>
+        
+      </nav>
+    </footer>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../contact.html">contact</a>
+      <a href="../tags/index.html">tags</a>
+      <a href="../changelog.html">changelog</a>
+      <a href="../feed.rss">rss</a>
+      <a href="../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

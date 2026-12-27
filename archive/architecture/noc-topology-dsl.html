@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>Designing a topology DSL for NoC synthesis · Joyen Benitto</title>
+  <meta name="description" content="A declarative language for network-on-chip topology that compiles to RTL.">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="Designing a topology DSL for NoC synthesis">
+  <meta property="og:description" content="A declarative language for network-on-chip topology that compiles to RTL.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://joyenbenitto.com/archive/architecture/noc-topology-dsl.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/archive/architecture/noc-topology-dsl.html">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../../feed.atom">
+  <link rel="preload" href="../../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <meta name="giggle-root" content="../../">
+  <script defer src="../../assets/site.js"></script>
+  <script defer src="../../assets/search.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../../blog/index.html">Blogs</a></li>
+      <li><a href="../../archive/index.html" class="active" aria-current="page">Archives</a></li>
+      <li><a href="../../research.html">Research</a></li>
+      <li><a href="../../gallery.html">Gallery</a></li>
+      <li><a href="../../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="reading-progress" aria-hidden="true"></div>
+
+<main class="page-main" id="main">
+  <article class="post-layout has-toc">
+    <header class="post-header">
+      <p class="post-kicker">
+        <a href="../../archive/index.html">Archives</a>
+        <span class="kicker-sep" aria-hidden="true">·</span><time datetime="2026-03-14">14 Mar 2026</time>
+        <span class="kicker-sep" aria-hidden="true">·</span><span>4 min read</span>
+        
+        <span class="kicker-sep" aria-hidden="true">·</span><a class="kicker-pdf" href="noc-topology-dsl.pdf">PDF ↓</a>
+      </p>
+      <h1 class="post-title">Designing a topology DSL for NoC synthesis</h1>
+      <p class="post-desc">A declarative language for network-on-chip topology that compiles to RTL.</p>
+      
+    </header>
+
+    <nav class="toc" aria-label="Contents">
+      <details class="toc-details">
+        <summary class="toc-summary">Contents</summary>
+<ul>
+<li><a href="#the-problem" id="toc-the-problem">The problem</a></li>
+<li><a href="#spec-surface-sketch" id="toc-spec-surface-sketch">Spec surface (sketch)</a></li>
+<li><a href="#a-first-slice-what-hermes-does-today" id="toc-a-first-slice-what-hermes-does-today">A first slice: what Hermes does today</a>
+<ul>
+<li><a href="#solving-for-the-topology" id="toc-solving-for-the-topology">Solving for the topology</a></li>
+<li><a href="#lowering-to-bluespec" id="toc-lowering-to-bluespec">Lowering to Bluespec</a></li>
+<li><a href="#what-the-compiler-can-already-say" id="toc-what-the-compiler-can-already-say">What the compiler can already say</a></li>
+</ul></li>
+<li><a href="#what-hermes-teaches-the-dsl" id="toc-what-hermes-teaches-the-dsl">What Hermes teaches the DSL</a></li>
+<li><a href="#a-possible-surface-syntax" id="toc-a-possible-surface-syntax">A possible surface syntax</a></li>
+<li><a href="#open-questions" id="toc-open-questions">Open questions</a></li>
+</ul>
+      </details>
+    </nav>
+
+    <div class="prose post-body">
+<p>Network-on-chip topologies are usually hand-written RTL or vendor GUI exports. Both make early exploration and global validation difficult.</p>
+<h2 id="the-problem">The problem</h2>
+<p>Mesh topology in SystemVerilog tangles instantiation with routing and timing:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode systemverilog"><code class="sourceCode systemverilog"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">genvar</span> i, j;</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">generate</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="kw">for</span> (i = <span class="dv">0</span>; i &lt; ROWS; i++) <span class="kw">begin</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    <span class="kw">for</span> (j = <span class="dv">0</span>; j &lt; COLS; j++) <span class="kw">begin</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>      router #<span class="dt">(.ID</span>(i*COLS+j)) r <span class="dt">(.clk</span>,<span class="dt"> .rst</span>);</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="kw">end</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>  <span class="kw">end</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="kw">endgenerate</span></span></code></pre></div>
+<p>A declarative DSL lets the compiler own the lowering. The designer specifies <em>what</em>, the topology, routing function, and timing constraints, and the compiler generates the structural RTL.</p>
+<h2 id="spec-surface-sketch">Spec surface (sketch)</h2>
+<p>A minimal topology DSL needs to express:</p>
+<ul>
+<li><strong>Topology family</strong>, mesh, torus, tree, butterfly, custom graph</li>
+<li><strong>Link parameters</strong>, width, clock domain, flow control</li>
+<li><strong>Routing function</strong>, deterministic or adaptive, with deadlock constraints</li>
+<li><strong>QoS requirements</strong>, latency bounds, bandwidth guarantees</li>
+</ul>
+<p>Compiler outputs: RTL structure, SDC timing constraints, deadlock freedom proof.</p>
+<h2 id="a-first-slice-what-hermes-does-today">A first slice: what Hermes does today</h2>
+<p><a href="https://github.com/JoyenBenitto/Hermes">Hermes</a> is where this sketch meets code. It is a Haskell library that takes hardware constraints and produces a Bluespec NoC. There is no surface syntax yet. The “spec” is an embedded Haskell record, and it is revealing that it describes what the chip can <strong>afford</strong>, not the topology:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="dt">ButterflyConstraints</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  { targetBandwidth <span class="ot">=</span> <span class="fl">2.0</span>   <span class="co">-- GBytes/s the network must deliver</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  , signalBandwidth <span class="ot">=</span> <span class="fl">1.0</span>   <span class="co">-- Gbit/s each pin can signal at</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  , maxPinsPerChip  <span class="ot">=</span> <span class="dv">150</span>   <span class="co">-- I/O pins available</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  , totalEndpoints  <span class="ot">=</span> <span class="dv">64</span>    <span class="co">-- sources and sinks to connect</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  , overheadSignals <span class="ot">=</span> <span class="dv">2</span>     <span class="co">-- control wires per channel (valid/ready)</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>  }</span></code></pre></div>
+<p>The compiler pipeline is a straight line, and every stage is an ordinary Haskell function:</p>
+<pre class="text"><code>constraints
+  -&gt; solveTopology     -&gt; NetworkSpec {radix, stages}
+  -&gt; generateBluespec  -&gt; HermesNoc.bsv
+  -&gt; computeMetrics    -&gt; hops, bandwidth, router count</code></pre>
+<h3 id="solving-for-the-topology">Solving for the topology</h3>
+<p>The solver is four lines of arithmetic. Run on the record above:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Table (scrolls sideways)">
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>Step</th>
+<th>Rule</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data wires per channel</td>
+<td><span class="math inline">\(\lceil 2.0 \times 8 / 1.0 \rceil\)</span></td>
+<td>16</td>
+</tr>
+<tr>
+<td>Channel width</td>
+<td>data + overhead</td>
+<td>18 pins</td>
+</tr>
+<tr>
+<td>Channels the pins allow</td>
+<td><span class="math inline">\(\lfloor 150 / 18 \rfloor\)</span></td>
+<td>8</td>
+</tr>
+<tr>
+<td>Radix <span class="math inline">\(k\)</span></td>
+<td>largest power of 2 <span class="math inline">\(\le 8/2\)</span> (each router needs an input and an output channel per port)</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Stages <span class="math inline">\(s\)</span></td>
+<td><span class="math inline">\(\lceil \log_k N \rceil = \lceil \log_4 64 \rceil\)</span></td>
+<td>3</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>That is a 4-ary 3-fly: <span class="math inline">\(3 \times 4^2 = 48\)</span> routers, and destination addresses of <span class="math inline">\(s \log_2 k = 6\)</span> bits. Nobody chose “radix 4”. It fell out of a pin budget, which is the point: the designer states the constraint, the compiler owns the decision.</p>
+<h3 id="lowering-to-bluespec">Lowering to Bluespec</h3>
+<p><code>generateBluespec</code> writes a complete package: one <code>Put</code> ingress and one <code>Get</code> egress per endpoint, <span class="math inline">\(s \cdot k^{s-1}\)</span> router instances, and the wiring between stages. Output port <span class="math inline">\(p\)</span> of router <span class="math inline">\(r\)</span> at stage <span class="math inline">\(t\)</span> connects to a computed router and input port:</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>stride   <span class="ot">=</span> k <span class="op">^</span> (numStages <span class="op">-</span> <span class="dv">2</span> <span class="op">-</span> t)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>destR    <span class="ot">=</span> (r <span class="op">-</span> r <span class="ot">`mod`</span> (k<span class="op">*</span>stride)) <span class="op">+</span> p<span class="op">*</span>stride <span class="op">+</span> (r <span class="ot">`mod`</span> stride)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>destPort <span class="ot">=</span> (r <span class="ot">`div`</span> stride) <span class="ot">`mod`</span> k</span></code></pre></div>
+<p>For the example above, the four outputs of stage-0 router 1 land on routers 1, 5, 9 and 13, all at input port 0. That is the butterfly shuffle, and it is the part a human gets wrong by hand.</p>
+<p>The <strong>router itself is not generated</strong>. It is a hand-written Bluespec library, and the split is deliberate: Haskell decides <em>structure</em> (how many routers, how they connect), while Bluespec decides <em>behaviour</em> (how one router moves packets). A packet is a stream of phits, <code>Header</code> then <code>Payload*</code> then <code>Null</code>, and the header carries the full multi-stage address. Each router reads one digit of it, <code>addr[stage*log2(k) +: log2(k)]</code>, to choose its output port. Two details matter for a DSL:</p>
+<ul>
+<li><strong>Wormhole locking.</strong> A per-output arbiter holds its grant for a whole packet, from <code>Header</code> to <code>Null</code>, and each ingress port remembers its locked output in a <code>route_lock</code> register.</li>
+<li><strong>Static rule indices.</strong> The forwarding step is written as <span class="math inline">\(k^2\)</span> rules with compile-time indices <span class="math inline">\((j, i)\)</span>, so the Bluespec scheduler can prove rules for different port pairs never conflict and fire them in the same cycle. The generator and the router library are cooperating with the compiler’s scheduler, and the DSL will need to preserve that property.</li>
+</ul>
+<h3 id="what-the-compiler-can-already-say">What the compiler can already say</h3>
+<p>Because the topology is a small closed-form object, performance comes before any RTL:</p>
+<pre class="text"><code>=== Butterfly NoC Performance Metrics ===
+  Hop count (stages)         : 3
+  Analytical latency (hops)  : 3
+  Total router instances     : 48
+  Bisection bandwidth        : 4.0 GBytes/s
+  Theoretical throughput     : 8.0 GBytes/s
+==========================================</code></pre>
+<p>These are analytical (derived from the parameters, not from simulation), so they are lower bounds on latency and upper bounds on throughput. They are cheap enough to sit in an exploration loop.</p>
+<h2 id="what-hermes-teaches-the-dsl">What Hermes teaches the DSL</h2>
+<ul>
+<li><strong>Constraints are a better entry point than topologies.</strong> A designer often knows a pin budget and a bandwidth target long before knowing a radix. The surface language should accept a constraint set and a topology family, and let the solver fill in the rest.</li>
+<li><strong>Address width is a topology property.</strong> <span class="math inline">\(s \log_2 k\)</span> bits flows from the solved spec into every type, as <code>Phit#(6)</code>. Today the router library only checks that the address is wide enough for one digit, and the generator is trusted to size it correctly. This is exactly where a stronger type discipline could close the gap.</li>
+<li><strong>A butterfly gets deadlock freedom for free, and that is not yet checked.</strong> It is feed-forward, so the channel dependency graph has no cycles, and the router uses stall-based backpressure with no dropped phits. But Hermes tests today check the <em>generated text</em> and the arithmetic (radix 4, 3 stages, 48 routers), not deadlock freedom. For a mesh or torus, with wraparound links, this becomes a real proof obligation the compiler would have to discharge.</li>
+<li><strong>Keep the library and the generator separate.</strong> Structure from the compiler, microarchitecture from a reviewed library. It keeps the generated code small enough to read, and keeps the hard verification effort on one module instead of every generated network.</li>
+</ul>
+<h2 id="a-possible-surface-syntax">A possible surface syntax</h2>
+<p>Nothing below is implemented. It is the same record as above, written the way I would want to author it:</p>
+<pre class="text"><code>noc fabric {
+  endpoints   64
+  bandwidth   2.0 GB/s
+  pin_rate    1.0 Gb/s
+  pin_budget  150
+  control     2 wires          // valid + ready
+  family      butterfly        // or: auto
+}</code></pre>
+<h2 id="open-questions">Open questions</h2>
+<ul>
+<li>Minimal calculus for topology + routing that remains synthesizable?</li>
+<li>Static verification of deadlock freedom at spec time, not post-layout? For a butterfly it holds by construction. What is the smallest extension (torus, fat tree) where it needs a real proof?</li>
+<li>How much of the routing function can be verified by type? The address width and the digit extraction are the first candidates.</li>
+<li>Which topology families admit a closed-form solver like the butterfly’s, and which need search?</li>
+<li>How far can analytical metrics be trusted before simulation is needed, and can the compiler say when it has reached that point?</li>
+</ul>
+<p>Hermes is the working prototype of this idea, a NoC generator from a spec, and both share the view of hardware as a compiler target.</p>
+    </div>
+
+    <footer class="post-end">
+      <div class="page-tags post-tags"><a class="tag" href="../../tags/dsl.html">dsl</a><a class="tag" href="../../tags/noc.html">noc</a><a class="tag" href="../../tags/compilers.html">compilers</a><a class="tag" href="../../tags/bluespec.html">bluespec</a><a class="tag" href="../../tags/haskell.html">haskell</a></div>
+      <aside class="related" aria-labelledby="related-title">
+        <h2 class="end-label" id="related-title">Related</h2>
+        <ul class="related-list">
+          <li><a href="../../blog/scheduling-bluespec-bvi.html">Too Many Rules, One Clock: Who Gets the Cycle?</a><span class="related-kind">Blogs</span></li>
+          <li><a href="../../archive/architecture/abstract-models.html">Abstract Models</a><span class="related-kind">Archives</span></li>
+          <li><a href="../../archive/architecture/architectural-synthesis.html">Architectural Synthesis</a><span class="related-kind">Archives</span></li>
+        </ul>
+      </aside>
+      <nav class="pager" aria-label="More from Archives">
+        <a class="pager-link pager-prev" href="../../archive/architecture/architectural-synthesis.html" rel="prev"><span class="pager-label">← Previous</span><span class="pager-title">Architectural Synthesis</span></a>
+        <a class="pager-link pager-next" href="../../archive/architecture/scheduling-algorithms.html" rel="next"><span class="pager-label">Next →</span><span class="pager-title">Scheduling Algorithms</span></a>
+      </nav>
+    </footer>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../../contact.html">contact</a>
+      <a href="../../tags/index.html">tags</a>
+      <a href="../../changelog.html">changelog</a>
+      <a href="../../feed.rss">rss</a>
+      <a href="../../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>hls · Joyen Benitto</title>
+  <meta name="description" content="Pages tagged with hls">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="hls">
+  <meta property="og:description" content="Pages tagged with hls">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://joyenbenitto.com/tags/hls.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/tags/hls.html">
+  <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../feed.atom">
+  <link rel="preload" href="../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../assets/style.css">
+  <meta name="giggle-root" content="../">
+  <script defer src="../assets/site.js"></script>
+  <script defer src="../assets/search.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../blog/index.html">Blogs</a></li>
+      <li><a href="../archive/index.html">Archives</a></li>
+      <li><a href="../research.html">Research</a></li>
+      <li><a href="../gallery.html">Gallery</a></li>
+      <li><a href="../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<main class="page-main" id="main">
+  <article class="content-wrap">
+    <header class="page-header">
+      <h1 class="page-title">hls</h1>
+      <p class="page-desc">Pages tagged with hls</p>
+    </header>
+    <div class="prose listing-prose tag-listing">
+<h1 id="hls">hls</h1>
+<ul>
+<li><a href="../archive/architecture/abstract-models.html">Abstract Models</a><br />
+Notes on abstract models and their role in high-level synthesis</li>
+<li><a href="../archive/architecture/architectural-synthesis.html">Architectural Synthesis</a><br />
+Notes on architectural synthesis techniques and methodologies in HLS</li>
+<li><a href="../archive/architecture/scheduling-algorithms.html">Scheduling Algorithms</a><br />
+Notes on scheduling algorithms and techniques in high-level synthesis</li>
+</ul>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../contact.html">contact</a>
+      <a href="../tags/index.html">tags</a>
+      <a href="../changelog.html">changelog</a>
+      <a href="../feed.rss">rss</a>
+      <a href="../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>Changelog · Joyen Benitto</title>
+  <meta name="description" content="What’s new and what’s changed on this site.">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="Changelog">
+  <meta property="og:description" content="What’s new and what’s changed on this site.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://joyenbenitto.com/changelog.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/changelog.html">
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="feed.atom">
+  <link rel="preload" href="assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/style.css">
+  <meta name="giggle-root" content="">
+  <script defer src="assets/site.js"></script>
+  <script defer src="assets/search.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="blog/index.html">Blogs</a></li>
+      <li><a href="archive/index.html">Archives</a></li>
+      <li><a href="research.html">Research</a></li>
+      <li><a href="gallery.html">Gallery</a></li>
+      <li><a href="about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<main class="page-main" id="main">
+  <article class="content-wrap">
+    <header class="page-header">
+      <h1 class="page-title">Changelog</h1>
+      <p class="page-desc">What’s new and what’s changed on this site.</p>
+      
+      
+    </header>
+    <div class="prose">
+<p>A running log of what’s been added or edited on this site, newest first.</p>
+<h3 id="section">2026-12-27</h3>
+<ul>
+<li><strong>Faster pages:</strong> lighter images on <a href="about.html">About</a> and the <a href="blog/ipxact-hero-villain.html">IP-XACT post</a>.</li>
+<li><strong>Marked</strong> the <a href="archive/index.html">Archives</a> as older study notes that are no longer updated.</li>
+</ul>
+<h3 id="section-1">2026-11-07</h3>
+<ul>
+<li><strong>Faster pages:</strong> the fonts are now served from this site instead of Google Fonts, so text appears sooner and nothing loads from a third party.</li>
+</ul>
+<h3 id="section-2">2026-11-06</h3>
+<ul>
+<li><strong>New page:</strong> <a href="gallery.html">Gallery</a>, street photographs in colour and in black and white. Click any photo to see it full screen and step through the rest with the arrow keys; each one has its own link.</li>
+<li><strong>Added</strong> a photograph to the home page, like a plate at the front of a book.</li>
+<li><strong>Trimmed</strong> the home page to a hello and what I’m up to now; <a href="blog/index.html">Blogs</a> and <a href="archive/index.html">Archives</a> list the writing.</li>
+<li><strong>Moved</strong> the reflective half of <a href="about.html">About</a> to its own page, <a href="ideologies.html">Ideologies</a>, so About stays about the work.</li>
+<li><strong>Hidden</strong> three stub notes (butterfly networks, NoC topology, graph partitioning) until they’re written up properly.</li>
+<li><strong>Warmed</strong> the paper colour slightly.</li>
+</ul>
+<h3 id="section-3">2026-10-06</h3>
+<ul>
+<li><strong>New page:</strong> <a href="lab.html">Lab</a>, a terminal into macro_gen, ngspice and the SKY130 models. It drives a Docker image on your own machine, so the real tools run for you, and your work can be exported as a <code>.tar.gz</code>. Linked from <a href="research.html">Research</a>.</li>
+</ul>
+<h3 id="section-4">2026-10-05</h3>
+<ul>
+<li><strong>Renamed</strong> Writing to <a href="blog/index.html">Blogs</a> and Notes to <a href="archive/index.html">Archives</a>.</li>
+<li><strong>Trimmed</strong> the home page down to a hello, what I’m up to now, and recent writing; the navigation bar already shows the way around.</li>
+<li><strong>Simplified</strong> the project list on <a href="research.html">Research</a> to one line each.</li>
+<li><strong>Removed</strong> the catch-all “archive” tag, so the <a href="tags/index.html">tags</a> page shows real topics.</li>
+<li><strong>Added</strong> a site-wide “updated” date to the footer; it follows this changelog, not the build.</li>
+</ul>
+<h3 id="section-5">2026-10-04</h3>
+<ul>
+<li><strong>Reworked</strong> the home page into a hello and a short guide to the site. My <a href="cv.pdf">CV</a> is now on the site, linked from <a href="about.html">About</a>.</li>
+<li><strong>Moved</strong> the research essays to their own page, <a href="on-research.html">On research</a>; <a href="research.html">Research</a> now leads with projects and publications.</li>
+<li><strong>Redesigned</strong> the site as a lab notebook:
+<ul>
+<li>A night-paper dark theme.</li>
+<li>Margin notes, a contents rail, reading time, and previous/next and related links on every post and note.</li>
+</ul></li>
+<li><strong>Added</strong> site search: press <kbd>/</kbd> anywhere.</li>
+<li><strong>Notes are now web pages</strong>, with the typeset PDF still a click away. TikZ diagrams render in the browser too.</li>
+<li><strong>New navigation:</strong> Blogs, Archives, Research, About.</li>
+<li><strong>Edited</strong> the <a href="archive/index.html">Greedy Algorithms</a> note: clarified the two proof techniques (greedy stays ahead, exchange argument), fixed typos, and finished the interval scheduling problem statement.</li>
+<li><strong>Added</strong> this changelog page.</li>
+</ul>
+<h3 id="section-6">2026-09-29</h3>
+<ul>
+<li><strong>New post:</strong> <a href="blog/macro-gen-dev-log-02-sizing-logic.html">macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort</a>, with a downloadable benchmark bundle.</li>
+<li><strong>Edited</strong> <a href="blog/macro-gen-dev-log-01-sizing-an-inverter.html">macro_gen Dev Log #1</a>: small update.</li>
+</ul>
+<h3 id="section-7">2026-09-20</h3>
+<ul>
+<li><strong>New post:</strong> <a href="blog/macro-gen-dev-log-01-sizing-an-inverter.html">macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly</a>, with a downloadable reproduction bundle.</li>
+<li><strong>Edited</strong> the <a href="research.html">Research</a> page: added macro_gen and Hermes, and expanded the descriptions for PARISCV and AntGen.</li>
+<li><strong>Edited</strong> the home page.</li>
+</ul>
+<h3 id="section-8">2026-06-08</h3>
+<ul>
+<li><strong>Edited</strong> the <a href="about.html">About</a>, <a href="research.html">Research</a>, and home pages with more detail and cleaner formatting of text and links.</li>
+<li><strong>Expanded</strong> the <a href="archive/index.html">Abstract Models and Architectural Synthesis</a> notes.</li>
+</ul>
+<h3 id="section-9">2026-05-17</h3>
+<ul>
+<li><strong>Relaunched</strong> the site with a new design, the <a href="blog/index.html">Blog</a>, and the <a href="archive/index.html">FTP Archive</a> of notes on algorithms, architecture, and DSLs.</li>
+</ul>
+    </div>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="contact.html">contact</a>
+      <a href="tags/index.html">tags</a>
+      <a href="changelog.html">changelog</a>
+      <a href="feed.rss">rss</a>
+      <a href="feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>

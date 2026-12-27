@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Joyen Benitto</title>
+  <subtitle>SoC design engineer. DSL builder. Systems thinker.</subtitle>
+  <link href="https://joyenbenitto.com"/>
+  <link href="https://joyenbenitto.com/feed.atom" rel="self"/>
+  <id>https://joyenbenitto.com</id>
+  <updated>2026-12-27T18:04:20Z</updated>
+  <author>
+    <name>Joyen Benitto</name>
+  </author>
+  <entry>
+    <title>macro_gen Dev Log #2: Sizing Combinational Logic by Logical Effort</title>
+    <link href="https://joyenbenitto.com/blog/macro-gen-dev-log-02-sizing-logic.html"/>
+    <id>https://joyenbenitto.com/blog/macro-gen-dev-log-02-sizing-logic.html</id>
+    <updated>2026-09-29T00:00:00Z</updated>
+    <summary>macro_gen now sizes arbitrary combinational CMOS logic by logical effort, relative to the inverter characterized in part 1, and buffers outputs to log4(F) stages. Method with a fully worked example, calibration of the model constants, and a comparison against SPICE on eleven SKY130 benchmarks.</summary>
+  </entry>
+  <entry>
+    <title>macro_gen Dev Log #1: Teaching a Computer to Size an Inverter, Honestly</title>
+    <link href="https://joyenbenitto.com/blog/macro-gen-dev-log-01-sizing-an-inverter.html"/>
+    <id>https://joyenbenitto.com/blog/macro-gen-dev-log-01-sizing-an-inverter.html</id>
+    <updated>2026-09-20T00:00:00Z</updated>
+    <summary>Part 1 of an ongoing series on macro_gen, an automated cell-characterization tool. Why automate this space, how today's sizing loop actually works in Rust, real ngspice results from varying Vinv, and where evolutionary search, game theory, and GNNs come in next.</summary>
+  </entry>
+  <entry>
+    <title>Designing a topology DSL for NoC synthesis</title>
+    <link href="https://joyenbenitto.com/archive/architecture/noc-topology-dsl.html"/>
+    <id>https://joyenbenitto.com/archive/architecture/noc-topology-dsl.html</id>
+    <updated>2026-03-14T00:00:00Z</updated>
+    <summary>A declarative language for network-on-chip topology that compiles to RTL.</summary>
+  </entry>
+  <entry>
+    <title>A Pragmatic Left-Shift Methodology: Tools &amp; Techniques for Exploring and Building Domain-Specific SoCs</title>
+    <link href="https://joyenbenitto.com/blog/left-shift-dsa.html"/>
+    <id>https://joyenbenitto.com/blog/left-shift-dsa.html</id>
+    <updated>2025-05-13T00:00:00Z</updated>
+    <summary>How to shift verification, exploration, and design entry left, catching bugs at spec time instead of silicon time.</summary>
+  </entry>
+  <entry>
+    <title>Too Many Rules, One Clock: Who Gets the Cycle?</title>
+    <link href="https://joyenbenitto.com/blog/scheduling-bluespec-bvi.html"/>
+    <id>https://joyenbenitto.com/blog/scheduling-bluespec-bvi.html</id>
+    <updated>2025-04-08T00:00:00Z</updated>
+    <summary>A chip has one clock and far more things to do than it has ticks. Deciding who goes when is scheduling, and a wrong answer is not slow, it is wrong. A field guide from the textbook view (ASAP, ALAP, mobility) to Bluespec, where a conflict costs one AND gate, with circuit diagrams, real bsc output, the .sched file and BVI schedule annotations.</summary>
+  </entry>
+  <entry>
+    <title>IP-XACT: The Hero We Need, the Villain We Deserve?</title>
+    <link href="https://joyenbenitto.com/blog/ipxact-hero-villain.html"/>
+    <id>https://joyenbenitto.com/blog/ipxact-hero-villain.html</id>
+    <updated>2024-11-17T00:00:00Z</updated>
+    <summary>A deep dive into IP-XACT, exploring its role in modern SoC design and why it's both loved and feared by engineers.</summary>
+  </entry>
+</feed>

@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    // Night paper is the default (set on <html>); a saved choice wins, applied before first paint.
+    try { const t = localStorage.getItem('theme'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) {}
+    // A page transition skipped by fast navigation is expected, not an error.
+    // (Registered inline: pagereveal fires before deferred scripts run.)
+    addEventListener('pagereveal', (e) => { const v = e.viewTransition; if (v) [v.ready, v.finished, v.updateCallbackDone].forEach((p) => p && p.catch(() => {})); });
+  </script>
+  <meta name="theme-color" content="#1A1915">
+  <title>Graph Algorithms · Joyen Benitto</title>
+  <meta name="description" content="Notes on graph algorithm design paradigm and applications">
+  <meta name="author" content="Joyen Benitto">
+  <meta property="og:site_name" content="Joyen Benitto">
+  <meta property="og:title" content="Graph Algorithms">
+  <meta property="og:description" content="Notes on graph algorithm design paradigm and applications">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://joyenbenitto.com/archive/algorithms/graphs.html">
+  <meta property="og:image" content="https://joyenbenitto.com/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://joyenbenitto.com/assets/og.png">
+  <link rel="canonical" href="https://joyenbenitto.com/archive/algorithms/graphs.html">
+  <link rel="icon" href="../../assets/favicon.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/rss+xml" title="Joyen Benitto (RSS)" href="../../feed.rss">
+  <link rel="alternate" type="application/atom+xml" title="Joyen Benitto (Atom)" href="../../feed.atom">
+  <link rel="preload" href="../../assets/fonts/eb-garamond-normal-400-600-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="../../assets/fonts/ibm-plex-mono-normal-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="../../assets/style.css">
+  <meta name="giggle-root" content="../../">
+  <script defer src="../../assets/site.js"></script>
+  <script defer src="../../assets/search.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<nav class="site-nav" aria-label="Main navigation">
+  <div class="nav-container">
+    <a class="nav-brand" href="../../index.html">Joyen Benitto</a>
+    <div class="nav-tools">
+      <button class="nav-tool search-open" type="button" aria-label="Search (press /)" aria-haspopup="dialog" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg>
+        <kbd class="search-kbd" aria-hidden="true">/</kbd>
+      </button>
+      <button class="nav-tool theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg>
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </div>
+    <button class="nav-toggle" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
+    <ul class="nav-links" id="nav-links" role="list">
+      <li><a href="../../blog/index.html">Blogs</a></li>
+      <li><a href="../../archive/index.html" class="active" aria-current="page">Archives</a></li>
+      <li><a href="../../research.html">Research</a></li>
+      <li><a href="../../gallery.html">Gallery</a></li>
+      <li><a href="../../about.html">About</a></li>
+    </ul>
+  </div>
+</nav>
+<div class="reading-progress" aria-hidden="true"></div>
+
+<main class="page-main" id="main">
+  <article class="post-layout">
+    <header class="post-header">
+      <p class="post-kicker">
+        <a href="../../archive/index.html">Archives</a>
+        
+        <span class="kicker-sep" aria-hidden="true">·</span><span>1 min read</span>
+        
+        
+      </p>
+      <h1 class="post-title">Graph Algorithms</h1>
+      <p class="post-desc">Notes on graph algorithm design paradigm and applications</p>
+      
+    </header>
+
+
+    <div class="prose post-body">
+<h2 id="graph-algorithms">Graph Algorithms</h2>
+<p>In computer science, a graph is an abstract data type that is meant to implement the undirected graph and directed graph concepts from the field of graph theory within mathematics.</p>
+<p>A graph data structure consists of a finite (and possibly mutable) set of vertices (also called nodes or points), together with a set of unordered pairs of these vertices for an undirected graph or a set of ordered pairs for a directed graph. These pairs are known as edges (also called links or lines), and for a directed graph are also known as edges but also sometimes arrows or arcs. The vertices may be part of the graph structure, or may be external entities represented by integer indices or references.</p>
+<p>A graph data structure may also associate to each edge some edge value, such as a symbolic label or a numeric attribute (cost, capacity, length, etc.).</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode haskell"><code class="sourceCode haskell"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ot">{-# LANGUAGE FlexibleInstances #-}</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="kw">module</span> <span class="dt">GraphTypes</span> <span class="kw">where</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="dt">Control.Monad.State</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="kw">qualified</span> <span class="dt">Data.Map</span> <span class="kw">as</span> <span class="dt">M</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="kw">import</span> <span class="kw">qualified</span> <span class="dt">Data.Set</span> <span class="kw">as</span> <span class="dt">S</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="kw">type</span> <span class="dt">NodeId</span> <span class="ot">=</span> <span class="dt">Int</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="kw">data</span> <span class="dt">Graph</span> <span class="ot">=</span> <span class="dt">Graph</span> {</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="ot">    nodes ::</span> <span class="dt">S.Set</span> <span class="dt">NodeId</span>,</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="ot">    edges ::</span> <span class="dt">M.Map</span> <span class="dt">NodeId</span> (<span class="dt">S.Set</span> <span class="dt">NodeId</span>)</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>} <span class="kw">deriving</span> (<span class="dt">Show</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="kw">class</span> <span class="dt">Monad</span> m <span class="ot">=&gt;</span> <span class="dt">Grapher</span> m <span class="kw">where</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="ot">    addNode ::</span> <span class="dt">NodeId</span> <span class="ot">-&gt;</span> m ()</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="ot">    addEdge ::</span> <span class="dt">NodeId</span> <span class="ot">-&gt;</span> <span class="dt">NodeId</span> <span class="ot">-&gt;</span> m ()</span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="kw">instance</span> <span class="dt">Grapher</span> (<span class="dt">State</span> <span class="dt">Graph</span>) <span class="kw">where</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a>    addNode n <span class="ot">=</span> modify <span class="op">$</span> \g <span class="ot">-&gt;</span> g { nodes <span class="ot">=</span> S.insert n (nodes g) }</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    </span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>    addEdge from to <span class="ot">=</span> modify <span class="op">$</span> \g <span class="ot">-&gt;</span> </span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>        <span class="kw">let</span> currentEdges <span class="ot">=</span> M.findWithDefault S.empty from (edges g)</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a>            newEdges <span class="ot">=</span> M.insert from (S.insert to currentEdges) (edges g)</span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>        <span class="kw">in</span> g { edges <span class="ot">=</span> newEdges }</span></code></pre></div>
+<ul>
+<li>Graph Partitioning Problems</li>
+</ul>
+    </div>
+
+    <footer class="post-end">
+      <div class="page-tags post-tags"><a class="tag" href="../../tags/algorithm-design.html">algorithm-design</a><a class="tag" href="../../tags/graph.html">graph</a></div>
+      <aside class="related" aria-labelledby="related-title">
+        <h2 class="end-label" id="related-title">Related</h2>
+        <ul class="related-list">
+          <li><a href="../../archive/algorithms/greedy-algorithms.html">Greedy Algorithms</a><span class="related-kind">Archives</span></li>
+          <li><a href="../../archive/algorithms/heaps-priority-queues.html">Heaps and Priority Queues</a><span class="related-kind">Archives</span></li>
+        </ul>
+      </aside>
+      <nav class="pager" aria-label="More from Archives">
+        
+        <a class="pager-link pager-next" href="../../archive/algorithms/greedy-algorithms.html" rel="next"><span class="pager-label">Next →</span><span class="pager-title">Greedy Algorithms</span></a>
+      </nav>
+    </footer>
+  </article>
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <span class="footer-loop">&copy; 2026 Joyen Benitto · updated <time datetime="2026-12-27">27 Dec 2026</time></span>
+    <span class="footer-feeds">
+      <a href="../../contact.html">contact</a>
+      <a href="../../tags/index.html">tags</a>
+      <a href="../../changelog.html">changelog</a>
+      <a href="../../feed.rss">rss</a>
+      <a href="../../feed.atom">atom</a>
+    </span>
+  </div>
+</footer></body>
+</html>
